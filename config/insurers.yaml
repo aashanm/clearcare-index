@@ -1,0 +1,44 @@
+# Insurers in v1 scope. Table-of-contents (TOC) index URLs are discovered in M3 from each
+# insurer's public Transparency in Coverage page and verified by fetching; until then they
+# are empty on purpose. Do not fill these in from memory.
+#
+# hospital_payer_rules (used in M2) map the free-text payer_name / plan_name a hospital
+# writes in its MRF to one of these insurer ids. Rules live in config/payer_rules.yaml.
+
+version: 1
+
+insurers:
+  - id: anthem_bc_ca
+    name: "Anthem Blue Cross (California)"
+    toc_index_urls: []          # TODO(M3): discover + verify
+    plan_selection: null        # TODO(M3): document representative CA large-group commercial plan(s)
+  - id: blue_shield_ca
+    name: "Blue Shield of California"
+    toc_index_urls: []          # TODO(M3)
+    plan_selection: null
+  - id: uhc
+    name: "UnitedHealthcare"
+    toc_index_urls: []          # TODO(M3)
+    plan_selection: null
+  - id: aetna
+    name: "Aetna"
+    toc_index_urls: []          # TODO(M3)
+    plan_selection: null
+  - id: cigna
+    name: "Cigna"
+    toc_index_urls: []          # TODO(M3)
+    plan_selection: null
+
+out_of_scope:
+  - id: kaiser
+    name: "Kaiser Permanente"
+    reason: "Integrated delivery system; excluded from v1 by project scope."
+
+# Plan-selection rules applied in M3 (draft; refined once TOC files are inspected):
+#  1. Commercial, fully- or self-insured large-group plans only (no Medicare Advantage,
+#     Medi-Cal managed care, or individual-market exchange plans).
+#  2. Plan sponsor or network marketed in California.
+#  3. Prefer the broadest PPO network; add one HMO network where the insurer has a
+#     distinct CA HMO network file.
+#  4. Prefer in-network files shared by the most plans in the TOC (a proxy for "representative").
+#  5. Record every choice, with the TOC entry it came from, in docs/decisions.md.

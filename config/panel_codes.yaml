@@ -1,0 +1,83 @@
+# Services panel. Labels are our own plain-language summaries, NOT AMA CPT descriptors
+# (CPT descriptors are AMA-copyrighted; we never redistribute them).
+#
+# cms_shoppable: true if the code is one of the 70 CMS-specified shoppable services, as
+# listed in CMS's Shoppable Services Voluntary Sample File (SS_Sample_Format.xlsx) in
+# github.com/CMSgov/hospital-price-transparency @ 6855f04 (verified 2026-12-01).
+# Note: the MRF must contain ALL items and services (45 CFR 180.50), so completeness is a
+# fair test for every code here, shoppable or not. See docs/decisions.md D-005 for the review.
+#
+# benchmark: which public Medicare series is used for plausibility (M1/M4).
+
+version: 1
+
+codes:
+  # --- Inpatient MS-DRGs ---
+  - {code: "470", code_type: MS-DRG, setting: inpatient, group: inpatient, cms_shoppable: true,
+     label: "Major joint replacement or reattachment of lower extremity w/o MCC", benchmark: ipps_provider}
+  - {code: "807", code_type: MS-DRG, setting: inpatient, group: inpatient, cms_shoppable: false,
+     label: "Vaginal delivery w/o sterilization or D&C w/o CC/MCC", benchmark: ipps_provider}
+  - {code: "788", code_type: MS-DRG, setting: inpatient, group: inpatient, cms_shoppable: false,
+     label: "Cesarean section w/o sterilization w/o CC/MCC", benchmark: ipps_provider}
+  - {code: "871", code_type: MS-DRG, setting: inpatient, group: inpatient, cms_shoppable: false,
+     label: "Septicemia or severe sepsis w/o MV >96 hours with MCC", benchmark: ipps_provider}
+  - {code: "392", code_type: MS-DRG, setting: inpatient, group: inpatient, cms_shoppable: false,
+     label: "Esophagitis, gastroenteritis and misc digestive disorders w/o MCC", benchmark: ipps_provider}
+
+  # --- Outpatient: imaging ---
+  - {code: "70553", code_type: CPT, setting: outpatient, group: imaging, cms_shoppable: true,
+     label: "MRI brain without then with contrast", benchmark: opps_addendum_b}
+  - {code: "72148", code_type: CPT, setting: outpatient, group: imaging, cms_shoppable: true,
+     label: "MRI lumbar spine without contrast", benchmark: opps_addendum_b}
+  - {code: "73721", code_type: CPT, setting: outpatient, group: imaging, cms_shoppable: true,
+     label: "MRI lower-extremity joint without contrast", benchmark: opps_addendum_b}
+  - {code: "74177", code_type: CPT, setting: outpatient, group: imaging, cms_shoppable: true,
+     label: "CT abdomen and pelvis with contrast", benchmark: opps_addendum_b}
+  - {code: "76700", code_type: CPT, setting: outpatient, group: imaging, cms_shoppable: true,
+     label: "Ultrasound abdomen, complete", benchmark: opps_addendum_b}
+  - {code: "77067", code_type: CPT, setting: outpatient, group: imaging, cms_shoppable: true,
+     label: "Screening mammography, bilateral", benchmark: opps_addendum_b}
+
+  # --- Outpatient: GI ---
+  - {code: "45378", code_type: CPT, setting: outpatient, group: gi, cms_shoppable: true,
+     label: "Colonoscopy, diagnostic", benchmark: opps_addendum_b}
+  - {code: "45380", code_type: CPT, setting: outpatient, group: gi, cms_shoppable: true,
+     label: "Colonoscopy with biopsy", benchmark: opps_addendum_b}
+  - {code: "43239", code_type: CPT, setting: outpatient, group: gi, cms_shoppable: true,
+     label: "Upper GI endoscopy with biopsy", benchmark: opps_addendum_b}
+
+  # --- Outpatient: procedures ---
+  - {code: "29881", code_type: CPT, setting: outpatient, group: procedures, cms_shoppable: true,
+     label: "Knee arthroscopy with meniscectomy", benchmark: opps_addendum_b}
+  - {code: "66984", code_type: CPT, setting: outpatient, group: procedures, cms_shoppable: true,
+     label: "Cataract removal with lens insertion", benchmark: opps_addendum_b}
+  - {code: "47562", code_type: CPT, setting: outpatient, group: procedures, cms_shoppable: true,
+     label: "Laparoscopic cholecystectomy", benchmark: opps_addendum_b}
+  - {code: "49505", code_type: CPT, setting: outpatient, group: procedures, cms_shoppable: true,
+     label: "Inguinal hernia repair, age 5+", benchmark: opps_addendum_b}
+  - {code: "64483", code_type: CPT, setting: outpatient, group: procedures, cms_shoppable: true,
+     label: "Transforaminal epidural injection, lumbar/sacral, single level", benchmark: opps_addendum_b}
+
+  # --- Outpatient: lab and diagnostic ---
+  # Labs are paid under the Clinical Laboratory Fee Schedule, not OPPS (see D-005).
+  - {code: "80053", code_type: CPT, setting: outpatient, group: lab_diagnostic, cms_shoppable: true,
+     label: "Comprehensive metabolic panel", benchmark: clfs}
+  - {code: "85025", code_type: CPT, setting: outpatient, group: lab_diagnostic, cms_shoppable: true,
+     label: "Complete blood count with automated differential", benchmark: clfs}
+  # 93000 is the global ECG code (tracing + interpretation); hospitals usually bill 93005.
+  - {code: "93000", code_type: CPT, setting: outpatient, group: lab_diagnostic, cms_shoppable: true,
+     label: "Electrocardiogram with interpretation and report", benchmark: opps_addendum_b}
+
+  # --- Outpatient: ED visits ---
+  - {code: "99283", code_type: CPT, setting: outpatient, group: ed, cms_shoppable: false,
+     label: "Emergency department visit, moderate", benchmark: opps_addendum_b}
+  - {code: "99284", code_type: CPT, setting: outpatient, group: ed, cms_shoppable: false,
+     label: "Emergency department visit, moderately high", benchmark: opps_addendum_b}
+
+# Proposed additions (not active until accepted; see docs/decisions.md D-005).
+proposed:
+  - {code: "93005", code_type: CPT, reason: "Facility (technical) ECG code; 93000 is mostly billed professionally"}
+  - {code: "460", code_type: MS-DRG, reason: "CMS-specified shoppable; high-volume commercial spine"}
+  - {code: "743", code_type: MS-DRG, reason: "CMS-specified shoppable; common elective GYN surgery"}
+  - {code: "45385", code_type: CPT, reason: "CMS-specified shoppable; colonoscopy with polypectomy is the most common therapeutic colonoscopy"}
+  - {code: "70450", code_type: CPT, reason: "CMS-specified shoppable; highest-volume CT"}

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+
+# Data: never commit raw or derived data; derived data is published to Hugging Face.
+/data/
+/cache/
+*.parquet
+!tests/fixtures/**/*.parquet
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/*.duckdb
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,49 @@
+name: monthly
+
+# Scheduled end-to-end run. Implemented incrementally: M1-M2 stages are wired here for
+# manual runs; the cron trigger and the insurer matrix are enabled in M3/M6.
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Audit month (YYYY-MM)"
+        required: true
+  # schedule:
+  #   - cron: "0 9 3 * *"   # TODO(M6): enable once the pipeline runs end to end
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-${{ inputs.month }}
+  cancel-in-progress: false
+
+jobs:
+  hospital-side:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350     # under the 6-hour job limit
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Reference data
+        run: uv run clearcare reference --month "${{ inputs.month }}"
+      - name: Hospital universe
+        run: uv run clearcare universe --month "${{ inputs.month }}"
+      - name: Hospital price files
+        run: uv run clearcare hospitals --month "${{ inputs.month }}"
+      - name: Upload derived data
+        uses: actions/upload-artifact@v7
+        with:
+          name: hospital-side-${{ inputs.month }}
+          path: |
+            data/${{ inputs.month }}/**/*.parquet
+            data/${{ inputs.month }}/reports/**
+            data/${{ inputs.month }}/manifest.json
+          retention-days: 30
+
+  # TODO(M3): insurer-side matrix job over TOC file chunks (one chunk per job, <6 h each).
+  # TODO(M4): transform job (dbt build) depending on both sides.
+  # TODO(M5): publish job (Hugging Face + Pages).

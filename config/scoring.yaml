@@ -1,0 +1,33 @@
+# Scoring configuration. Every component is published alongside the composite.
+# Weights must sum to 1.0 (validated at load time). Draft weights; see docs/decisions.md D-006.
+
+version: 1
+
+weights:
+  availability: 0.15   # both files reachable, parseable, schema-valid
+  completeness: 0.20   # mean of hospital-side and insurer-side panel coverage (dollar rates)
+  overlap: 0.15        # share of match keys present in both sources
+  concordance: 0.25    # share of overlapping keys within the "near" band
+  plausibility: 0.10   # share of rates within the plausible % of Medicare range
+  conflicts: 0.10      # 1 - share of match keys with >1 distinct rate
+  ghost_rates: 0.05    # 1 - share of insurer rates for services the hospital does not list
+
+bands:
+  concordance:
+    exact_abs_usd: 1.0          # |hospital - insurer| <= $1  -> exact
+    near_ratio: [0.9, 1.1]      # hospital / insurer within this -> near
+    divergent_outside: [0.5, 1.5]  # ratio outside this -> divergent
+  plausibility_pct_of_medicare:
+    low: 50     # flag below 50% of the Medicare benchmark
+    high: 800   # flag above 800%
+  conflicts:
+    distinct_rate_tolerance_usd: 0.01  # rates closer than this count as the same rate
+
+# Rate types. Rate type is part of the match key, so a per-diem dollar amount is never
+# compared with a case-rate dollar amount. Only dollar amounts enter concordance; the
+# classes below are counted and reported separately (final mapping of TiC negotiated_type
+# values onto these classes is decided in M4).
+rate_types:
+  classes: [fee_schedule, case_rate, per_diem, percent_of_charges, algorithm, other]
+  dollar_comparable: [fee_schedule, case_rate, per_diem]
+  reported_separately: [per_diem, case_rate, percent_of_charges, algorithm, other]

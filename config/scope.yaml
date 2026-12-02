@@ -1,0 +1,48 @@
+# Scope of a ClearCare Index run. The audit month is passed on the CLI (--month YYYY-MM);
+# everything else that defines "what is in scope" lives here so it is versioned with the code.
+
+state: CA
+
+hospital_universe:
+  # CMS Provider of Services (POS) file, "Hospital & other" (QIES) extract.
+  # Code values verified against the POS record layout (P.QWB.POSQ.OTHER.LAYOUT.MAR23.pdf).
+  pos_category_code: "01"          # 01 = Hospital
+  pos_subtype_codes:
+    "01": short_term               # 01 = Short Term
+    "11": critical_access          # 11 = Critical Access Hospitals (see docs/decisions.md D-003)
+  pos_active_termination_code: "00"  # 00 = ACTIVE PROVIDER
+  # NPPES cross-check: organization NPIs (entity type 2) with a hospital (28*) or
+  # hospital-unit (27*) taxonomy and a practice location in `state`.
+  nppes_taxonomy_prefixes: ["28", "27"]
+  general_acute_taxonomy_prefix: "282N"  # 282N00000X General Acute Care Hospital family
+
+sample:
+  hospitals: 10
+  seed: 20261201
+
+# Reference datasets are discovered from the data.cms.gov DCAT catalog by title, never
+# hard-coded download URLs. For a given --month we take the latest vintage whose
+# `temporal` start is on or before the end of that month, and record the chosen
+# URL + SHA-256 in the run manifest so a replay uses exactly the same inputs.
+reference:
+  catalog_url: "https://data.cms.gov/data.json"
+  datasets:
+    pos: "Provider of Services File - Quality Improvement and Evaluation System"
+    hospital_enrollments: "Hospital Enrollments"
+    inpatient_by_provider_service: "Medicare Inpatient Hospitals - by Provider and Service"
+    inpatient_by_geography_service: "Medicare Inpatient Hospitals - by Geography and Service"
+  nppes_index_url: "https://download.cms.gov/nppes/NPI_Files.html"
+
+http:
+  # Contact is the public repo URL only (no email), per project owner 2026-12-02.
+  user_agent: "ClearCareIndex/{version} (open-source healthcare price transparency audit{contact})"
+  contact_url: https://github.com/aashanm/clearcare-index
+  min_interval_s: 1.0      # per-host floor; robots.txt Crawl-delay raises it, never lowers it
+  max_crawl_delay_s: 30.0  # we honor Crawl-delay up to this; above it we still honor it but log a finding
+  timeout_s: 60.0
+  max_retries: 4
+  backoff_base_s: 2.0
+  backoff_max_s: 120.0
+  large_download_bytes: 2147483648  # 2 GiB: downloads above this need explicit approval
+
+data_dir: data

@@ -1,0 +1,26 @@
+# dbt-duckdb project. Models are added in M4; staging reads the Parquet written by the
+# Python stages from data/<month>/.
+name: clearcare
+version: "0.1.0"
+config-version: 2
+profile: clearcare
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  month: "{{ env_var('CLEARCARE_MONTH', '') }}"
+  data_dir: "{{ env_var('CLEARCARE_DATA_DIR', '../data') }}"
+
+models:
+  clearcare:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: external
+      +format: parquet

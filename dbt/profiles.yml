@@ -1,0 +1,7 @@
+clearcare:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "clearcare.duckdb"
+      threads: 4
