@@ -147,3 +147,56 @@ None in v1. 93000 is not paid under OPPS (F-009) and 77067 is paid under the Phy
 Schedule (status indicator A). Plausibility for these two codes is reported as
 `no_benchmark`. Adding the PFS would need its own (also AMA-licensed) RVU file. Revisit
 if the panel changes.
+
+## D-017 Finding hospital MRFs: candidate domains + cms-hpt.txt matching (2026-12-02)
+
+No federal or reachable state dataset lists hospital websites. Candidates are
+`config/hospital_domains.yaml` (hand-drafted, labelled *candidates, not facts*) plus the
+registrable domains of NPPES Direct-messaging endpoints for each hospital's high/medium
+NPIs, minus known EHR/HIE vendor domains (`scope.hospitals.vendor_domains`). For each
+domain we fetch `https://<domain>/cms-hpt.txt`, then `https://www.<domain>/cms-hpt.txt`.
+A domain is used only if a fetched file has an entry that matches a hospital.
+
+Matching (`hospitals/discovery.py::match_entries`): IDF-weighted Dice between the
+hospital's POS name (enrollment names at ×0.9) and the entry's `location-name`, best of
+with and without the city's words; +0.25 if the domain starts with one of the hospital's
+organization words (stoplist for generic words like "valley", "community"); +0.15 if the
+city is in the location name. Accept when the MRF file-name NPI is one of the hospital's
+NPIs (and Dice ≥ 0.3, see F-013), or domain affinity and Dice ≥ 0.45, or score ≥ 0.8
+without affinity; an entry on another system's domain needs Dice ≥ 0.85. One entry per
+hospital and one hospital per entry, assigned greedily best-first; a runner-up within
+0.05 marks the match `ambiguous` (confidence low). Confidence: high = file-name NPI or
+score ≥ 1.0; medium ≥ 0.9; else low.
+**Why.** Manual review of every medium/low match and a sample of high matches in the
+2026-12 run found no false positives after these rules; earlier, simpler rules matched
+"Valley Presbyterian" to many hospitals and Sutter campuses to Kaiser entries.
+**Consequence.** Hospitals not matched are `not_found_by_discovery`: a ClearCare gap,
+never reported as hospital non-compliance.
+
+## D-018 Code-type equivalence in hospital MRFs (2026-12-02)
+
+A hospital row matches a panel CPT code when its code type is `CPT` or `HCPCS` (Level I
+CPT codes are a subset of HCPCS and the templates allow either), and a panel MS-DRG when
+its type is `MS-DRG` or `DRG`. `APR-DRG` and other groupers are never matched: the same
+number means a different case in APR-DRG. DRG codes are normalised to three digits
+(`0871` → `871`); CPT codes lose a trailing `.0` only when they are otherwise 5 characters.
+
+## D-019 Payer names → insurers (2026-12-02)
+
+`config/payer_rules.yaml`, versioned. Regex rules on `"<payer_name> | <plan_name>"`,
+first match wins, in the order Blue Shield of California, Anthem Blue Cross, UHC, Aetna,
+Cigna. "Blue Shield" maps to Blue Shield of California only if "Blue Cross" appears
+nowhere in the text; "Blue Cross Blue Shield"/BCBS/BlueCard are recorded as out-of-area
+BCBS plans, not either California Blue. Line of business from plan text (Medicare
+Advantage, Medi-Cal/Medicaid, Covered California/exchange, workers' comp), default
+commercial. Every unmapped payer string is written to `reports/payer_names_unmapped.csv`
+with row counts so the rules grow from evidence.
+**Caveat.** Hospitals use inconsistent payer labels (Health Net, IPAs, TPAs renting a
+network). Rows not attributed to one of the five insurers are kept but not scored.
+
+## D-020 Hospital MRF sharding on GitHub Actions (2026-12-02)
+
+16 matrix jobs. The unit of sharding is the host: all URLs on one host go to one shard
+(greedy balance by URL count), so parallel jobs never open more than one connection to a
+hospital's server. Each shard stops starting downloads after 17,000 s (under the 6-hour
+limit) and records the rest as `not_fetched_time_budget`.

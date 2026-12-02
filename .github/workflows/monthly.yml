@@ -2,12 +2,22 @@ name: monthly
 
 # Scheduled end-to-end run. Implemented incrementally: M1-M2 stages are wired here for
 # manual runs; the cron trigger and the insurer matrix are enabled in M3/M6.
+#
+# Hospital side:
+#   prepare  reference data + dim_hospital + cms-hpt.txt discovery (one job)
+#   mrf      16-way matrix; each shard owns whole hosts (one connection per host overall)
+#   combine  merge shards -> fct_hospital_rates, availability and completeness reports
+# Only derived Parquet/JSON/Markdown moves between jobs; MRFs are streamed, never stored.
 on:
   workflow_dispatch:
     inputs:
       month:
         description: "Audit month (YYYY-MM)"
         required: true
+      sample:
+        description: "Only the 10-hospital sample (fast check)"
+        type: boolean
+        default: false
   # schedule:
   #   - cron: "0 9 3 * *"   # TODO(M6): enable once the pipeline runs end to end
 
@@ -18,30 +28,96 @@ concurrency:
   group: monthly-${{ inputs.month }}
   cancel-in-progress: false
 
+env:
+  MONTH: ${{ inputs.month }}
+  SAMPLE_FLAG: ${{ inputs.sample && '--sample' || '' }}
+
 jobs:
-  hospital-side:
-    runs-on: ubuntu-latest
-    timeout-minutes: 350     # under the 6-hour job limit
+  prepare:
+    runs-on: ubuntu-latest   # standard runner only ($0 budget)
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.1
         with:
           enable-cache: true
       - run: uv sync --frozen
       - name: Reference data
-        run: uv run clearcare reference --month "${{ inputs.month }}"
+        run: uv run clearcare reference --month "$MONTH"
       - name: Hospital universe
-        run: uv run clearcare universe --month "${{ inputs.month }}"
-      - name: Hospital price files
-        run: uv run clearcare hospitals --month "${{ inputs.month }}"
-      - name: Upload derived data
-        uses: actions/upload-artifact@v7
+        run: uv run clearcare universe --month "$MONTH"
+      - name: Discover cms-hpt.txt files
+        run: uv run clearcare hospitals --month "$MONTH" --step discover
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prepared-${{ inputs.month }}
+          path: |
+            data/${{ inputs.month }}/
+          retention-days: 7
+
+  mrf:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350     # under the 6-hour limit; the shard stops starting downloads at 17000 s
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]   # = scope.hospitals.shards
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - name: Fetch and filter MRFs (shard ${{ matrix.shard }}/16)
+        run: uv run clearcare hospitals --month "$MONTH" --step fetch $SAMPLE_FLAG --shard "${{ matrix.shard }}/16"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mrf-shard-${{ inputs.month }}-${{ matrix.shard }}
+          path: |
+            data/${{ inputs.month }}/hospitals/shards/
+            data/${{ inputs.month }}/fetch_log.jsonl
+          retention-days: 7
+          if-no-files-found: warn
+
+  combine:
+    needs: mrf
+    if: ${{ !cancelled() && needs.mrf.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mrf-shard-${{ inputs.month }}-*
+          path: shards-in/
+      - name: Gather shard outputs
+        run: |
+          mkdir -p "data/$MONTH/hospitals/shards"
+          cp shards-in/*/hospitals/shards/*.parquet "data/$MONTH/hospitals/shards/"
+          cat shards-in/*/fetch_log.jsonl >> "data/$MONTH/fetch_log_mrf.jsonl" || true
+      - name: Combine
+        run: uv run clearcare hospitals --month "$MONTH" --step combine $SAMPLE_FLAG
+      - uses: actions/upload-artifact@v7
         with:
           name: hospital-side-${{ inputs.month }}
           path: |
             data/${{ inputs.month }}/**/*.parquet
             data/${{ inputs.month }}/reports/**
             data/${{ inputs.month }}/manifest.json
+            data/${{ inputs.month }}/fetch_log*.jsonl
           retention-days: 30
 
   # TODO(M3): insurer-side matrix job over TOC file chunks (one chunk per job, <6 h each).

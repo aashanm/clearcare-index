@@ -1,0 +1,5 @@
+hospital_name,last_updated_on,version,hospital_location,hospital_address,license_number|CA,"To the best of its knowledge and belief, the hospital has included all applicable standard charge information in accordance with the requirements of 45 CFR 180.50, and the information encoded is true, accurate, and complete as of the date indicated."
+Synthetic Old Hospital,2024-07-01,2.0.0,Synthetic Old Hospital,"1 Elm St, Springtown, CA 94501",50056,TRUE
+description,code|1,code|1|type,code|2,code|2|type,modifiers,setting,drug_unit_of_measurement,drug_type_of_measurement,standard_charge|gross,standard_charge|discounted_cash,payer_name,plan_name,standard_charge|negotiated_dollar,standard_charge|negotiated_percentage,standard_charge|negotiated_algorithm,estimated_amount,standard_charge|methodology,standard_charge|min,standard_charge|max,additional_generic_notes
+ED visit level 4,99284,CPT,450,RC,,outpatient,,,1200,600,Cigna,Open Access,$650.00,,,,fee schedule,500,650,
+Sepsis w/o MV,0871,DRG,,,,inpatient,,,70000,35000,Cigna,Open Access,,,"per diem 3,000",32000,per diem,,,

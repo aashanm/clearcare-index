@@ -67,6 +67,20 @@ class HttpSettings(_Strict):
         return self.user_agent.format(version=__version__, contact=contact)
 
 
+class HospitalMatch(_Strict):
+    min_score: float = Field(ge=0.0, le=2.0)
+    high_score: float = Field(ge=0.0, le=2.0)
+
+
+class HospitalDiscovery(_Strict):
+    seed_domains_file: str
+    vendor_domains: list[str]
+    match: HospitalMatch
+    shards: int = Field(ge=1, le=256)
+    shard_time_budget_s: int = Field(ge=60, le=21000)
+    max_mrf_bytes_note: str | None = None
+
+
 class Scope(_Strict):
     state: str = Field(min_length=2, max_length=2)
     hospital_universe: HospitalUniverse
@@ -74,6 +88,7 @@ class Scope(_Strict):
     reference: Reference
     http: HttpSettings
     data_dir: str
+    hospitals: HospitalDiscovery
 
 
 # --------------------------------------------------------------------- panel_codes.yaml

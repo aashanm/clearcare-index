@@ -114,3 +114,125 @@ Each entry: what, where, evidence, impact, status.
 * **Impact:** Plausibility checks for childbirth use the state-level average or none.
   As predicted in D-005.
 * **Status:** handled (fallback to state, then national).
+
+## F-012 Hospital websites block identified research crawlers
+
+* **Where:** cms-hpt.txt discovery, 2026-12 run, 140 candidate domains.
+* **Evidence:** HTTP 403 for `/cms-hpt.txt` (and often `/robots.txt`) on 13 domains:
+  adventisthealth.org, avhospital.org, bannerhealth.com, bartonhealth.org, cchealth.org,
+  cottagehealth.org, emanatehealth.org, enloe.org, henrymayo.com, mammothhospital.com,
+  montagehealth.org, pihhealth.org, torrancememorial.org. HTTP 429 (after back-off and
+  retries, at ≤1 request/s) on 4 HCA domains: hcahealthcare.com, goodsamsanjose.com,
+  losrobleshospital.com, riversidecommunityhospital.com. Our User-Agent names the project
+  and links to the public repo.
+* **Impact:** 45 CFR 180.50(d)(6) requires the cms-hpt.txt file so that automated tools
+  can find MRFs. A web-application firewall that rejects automated clients defeats that
+  purpose. These hospitals appear as `not_found_by_discovery`, which is *our* status, not
+  a compliance finding: a browser may see the file.
+* **Status:** open; recorded per domain in `discovery_domains.parquet`. We do not spoof
+  browser User-Agents.
+
+## F-013 An MRF file name carries another hospital's NPI
+
+* **Where:** `https://coastplazahospital.com/cms-hpt.txt`, entry "Coast Plaza Hospital".
+* **Evidence:** the linked file is
+  `760594558-1063412005_pipeline-health-system-holdings,-llc_standardcharges.csv`. NPI
+  1063412005 belongs (per NPPES) to Memorial Hospital of Gardena (CCN 050468), another
+  hospital of the same former owner, not to Coast Plaza (CCN 050771).
+* **Impact:** a matcher that trusts file-name NPIs would assign Coast Plaza's prices to
+  Gardena. We trust a file-name NPI only when the names do not contradict it (D-017).
+  Gardena is `not_found_by_discovery`.
+* **Status:** handled in code; worth reporting to the hospital.
+
+## F-014 cms-hpt.txt files that do not follow the format
+
+* **Where / evidence** (2026-12, 81 domains with a parseable file, plus 7 that served HTML):
+  * sutterhealth.org: UTF-16 LE with byte-order mark (28 entries). Plain UTF-8 tools
+    see no `location-name:` keys at all.
+  * health.ucsd.edu: UTF-8 byte-order mark (harmless to most parsers).
+  * kp.org, eladh.com, madera.org, patientshospital.org, stjoe.org, vchca.org,
+    whittierhospital.com: `/cms-hpt.txt` returns an HTML page (HTTP 200), typically the
+    site's 404 page or home page. (Kaiser's real file is on
+    healthy.kaiserpermanente.org.)
+  * southwesthealthcare.com: the first entry's source page URL is on a line with no
+    `source-page-url:` key.
+  * dhs.lacounty.gov: a free-text banner precedes the first entry.
+  * lompocvmc.com: an entry with no `mrf-url`.
+* **Impact:** strict parsers lose these hospitals. Ours is tolerant and records each
+  deviation (`discovery_domains.deviations`), which the scorecard can show.
+* **Status:** handled; deviations published.
+
+## F-015 robots.txt unreachable on hospital domains
+
+* **Where:** 14 domains: alamedahealthsystem.org, coalingaregional.com,
+  colusamedicalcenter.com, dameron.org, hhs.sccgov.org, hidesertmedicalcenter.org,
+  kdhcd.org, lacommunityhospital.com, laguna-honda.org, meememorial.org, ovhd.com,
+  regionalmedicalsanjose.com, scvmc.org (Cloudflare 522), sjgh.org.
+* **Evidence:** `/robots.txt` timed out, failed TLS/DNS, or returned 5xx after retries.
+* **Impact:** our client does not fetch a site whose robots.txt it cannot read (RFC 9309
+  treats 5xx as "disallow all"). Some may be transient; others are wrong candidate
+  domains (we have no authoritative list of hospital websites, D-017).
+* **Status:** open; retried every month.
+
+## F-016 MRF file names: 30% do not follow the required pattern
+
+* **Where:** 356 cms-hpt.txt entries with an `mrf-url`, 2026-12.
+* **Evidence:** 249 (70%) match `<EIN>[-<NPI>]_<name>_standardcharges.<csv|json>`;
+  106 include an NPI. Non-conforming examples: AHMC
+  (`PricingTransparency-Seton_Medical_Center-3332-20260331190057.csv`), 24 links to a
+  vendor `Reports.aspx` endpoint, 4 `.php` endpoints, 4 `.zip` archives, and a doubled
+  extension (`..._standardcharges.csv.csv`, Community Memorial).
+* **Impact:** the naming rule (45 CFR 180.50(d)(5)) is how users find a hospital's EIN
+  without opening the file. Non-conforming names are recorded
+  (`hospital_availability.filename_conforms`); the file is still parsed if usable.
+* **Status:** recorded.
+
+## F-017 A system price file with no entry for one of its hospitals
+
+* **Where:** southwesthealthcare.com: the entry "Southwest Healthcare Inland Valley
+  Hospital" links to `233059262_southwest-healthcare-system_standardcharges.csv` (a
+  system-named file); the cms-hpt.txt has no entry for Southwest Healthcare Rancho Springs
+  Hospital (CCN 050701), which the same system operates.
+* **Impact:** Rancho Springs is reported `ambiguous` (its best candidates are sister
+  campuses) and is not scored. Whether the system file covers Rancho Springs can only be
+  checked from the file's own `location_name`/`hospital_address` header. TODO(M2 full
+  run): check and update.
+* **Status:** open.
+
+## F-018 One item, several gross charges, told apart only in free text
+
+* **Where:** Providence Santa Rosa Memorial Hospital JSON MRF (v3.0.0), 2026-12 sample.
+* **Evidence:** item "HC CBC WITH DIFF AUTO" (HCPCS 85025, CDM Px00030014514) has two
+  `standard_charges` objects with the same setting and payers: gross $3.78 with note
+  "Gross Charge Type: CA SJH SENDOUT LAB …" and gross $416.00 with note "Gross Charge
+  Type: NSM LOCATION (Unit Pr…". The same pattern appears for 80053.
+* **Impact:** a 110× spread in the "gross charge" for one code at one hospital, with the
+  distinguishing fact (which location or lab) only in `additional_generic_notes`. Any tool
+  that keeps one row per code silently picks one. We keep both rows (no deduplication) and
+  M4 metrics must treat them as separate charges.
+* **Status:** handled (rows kept); M4 to report spread per hospital × code.
+
+## F-019 A hospital system's robots.txt blocks its own price files
+
+* **Where:** `https://www.ahmchealth.com/robots.txt` (AHMC Healthcare: Parkview, San
+  Gabriel Valley, Greater El Monte, Seton, Seton Coastside and others).
+* **Evidence:** `User-agent: *` / `Crawl-delay: 120` / `Disallow: /docs/`. All AHMC MRF
+  URLs listed in its cms-hpt.txt are under `/docs/`
+  (e.g. `/docs/PricingTransparency-Parkview_Community_Hospital_Medical_Center-…csv`).
+  The robots.txt header says it was generated in 2013 for "temp sites".
+* **Impact:** CMS requires MRFs to be accessible to automated searches (45 CFR
+  180.50(d)(3)); this file tells every compliant crawler not to fetch them. ClearCare obeys
+  robots.txt, so these hospitals are `mrf_unreachable` (`robots_disallowed`).
+* **Status:** open; strong candidate to report to the hospital.
+
+## F-020 cms-hpt.txt points to MRF URLs that return 404
+
+* **Where:** emanuelmedicalcenter.org and doctorsmanteca.com (Tenet), entries pointing to
+  `https://mrfs.hyvehealthcare.com/TenetHealth/752918774_EmanuelMedicalCenter_standardcharges.json`
+  and `…/752918966_DoctorsHospitalofManteca_standardcharges.json`.
+* **Evidence:** HTTP 404 on 2026-12-02 (sample run). Emanuel's file name also uses EIN
+  752918774, the same EIN as Doctors Medical Center of Modesto's file.
+* **Impact:** the machine-readable path to these hospitals' prices is broken even though
+  the cms-hpt.txt is in place. TODO(M2 full run): check the five other Tenet URLs on the
+  same host and whether the source pages link elsewhere.
+* **Status:** open.

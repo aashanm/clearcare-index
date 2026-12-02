@@ -1,0 +1,121 @@
+{
+ "hospital_name": "Synthetic JSON Hospital",
+ "last_updated_on": "2026-04-01",
+ "version": "3.0.0",
+ "location_name": [
+  "Synthetic JSON Hospital"
+ ],
+ "hospital_address": [
+  "7 Oak Ave, Springtown, CA 94501"
+ ],
+ "license_information": {
+  "license_number": "777",
+  "state": "CA"
+ },
+ "type_2_npi": [
+  "1000000003"
+ ],
+ "attestation": {
+  "attestation": "To the best of its knowledge and belief, this hospital has included all applicable standard charge information in accordance with the requirements of 45 CFR 180.50, and the information encoded is true, accurate, and complete as of the date in the file. This hospital has included all payer-specific negotiated charges in dollars that can be expressed as a dollar amount. For payer-specific negotiated charges that cannot be expressed as a dollar amount in the machine-readable file or not knowable in advance, the hospital attests that the payer-specific negotiated charge is based on a contractual algorithm, percentage or formula that precludes the provision of a dollar amount and has provided all necessary information available to the hospital for the public to be able to derive the dollar amount, including, but not limited to, the specific fee schedule or components referenced in such percentage, algorithm or formula.",
+  "confirm_attestation": true,
+  "attester_name": "C. Attester"
+ },
+ "standard_charge_information": [
+  {
+   "description": "Lap chole",
+   "code_information": [
+    {
+     "code": "47562",
+     "type": "CPT"
+    },
+    {
+     "code": "360",
+     "type": "RC"
+    }
+   ],
+   "standard_charges": [
+    {
+     "setting": "outpatient",
+     "gross_charge": 20000,
+     "discounted_cash": 10000,
+     "minimum": 6000,
+     "maximum": 9000,
+     "payers_information": [
+      {
+       "payer_name": "UnitedHealthcare",
+       "plan_name": "Choice Plus",
+       "methodology": "case rate",
+       "standard_charge_dollar": 9000.5,
+       "median_amount": 8800,
+       "10th_percentile": 8000,
+       "90th_percentile": 9100,
+       "count": "25"
+      },
+      {
+       "payer_name": "Blue Shield of California",
+       "plan_name": "Trio HMO",
+       "methodology": "percent of total billed charges",
+       "standard_charge_percentage": 40,
+       "additional_payer_notes": "40% of billed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": "Not in panel",
+   "code_information": [
+    {
+     "code": "12345",
+     "type": "CPT"
+    }
+   ],
+   "standard_charges": [
+    {
+     "setting": "outpatient",
+     "gross_charge": 1,
+     "payers_information": [
+      {
+       "payer_name": "Aetna",
+       "plan_name": "PPO",
+       "methodology": "fee schedule",
+       "standard_charge_dollar": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": "Hip",
+   "code_information": [
+    {
+     "code": "470",
+     "type": "MS-DRG"
+    }
+   ],
+   "standard_charges": [
+    {
+     "setting": "inpatient",
+     "gross_charge": 90000,
+     "modifier_code": [
+      "50"
+     ]
+    }
+   ]
+  }
+ ],
+ "modifier_information": [
+  {
+   "description": "Bilateral",
+   "code": "50",
+   "setting": "both",
+   "modifier_payer_information": [
+    {
+     "payer_name": "Aetna",
+     "plan_name": "PPO",
+     "description": "150%"
+    }
+   ]
+  }
+ ]
+}

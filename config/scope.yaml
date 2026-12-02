@@ -46,3 +46,21 @@ http:
   large_download_bytes: 2147483648  # 2 GiB: downloads above this need explicit approval
 
 data_dir: data
+
+hospitals:
+  # Candidate website domains to look for /cms-hpt.txt. A candidate is used only after the
+  # file is fetched and one of its entries matches a hospital (D-017).
+  seed_domains_file: hospital_domains.yaml
+  # Domains in NPPES endpoint records that belong to EHR / HIE / clearinghouse vendors, not
+  # to the hospital (found in the 2026-11 NPPES endpoint file).
+  vendor_domains: [officeally.io, abilitynetwork.com, cobius.com, craneware.com, cms.gov,
+                   mettles.com, hcadirect.net, cerner.com, epic.com, athenahealth.com,
+                   surescripts.net, updox.com, medalliesdirect.net, direct-ci.net]
+  match:
+    min_score: 0.8    # without domain affinity: IDF-weighted name Dice + city bonus (D-017)
+    high_score: 1.0
+  shards: 16                    # GitHub Actions matrix width for the full run
+  # Stop starting new downloads after this many seconds in one shard; the rest are
+  # recorded as not_fetched_time_budget (6-hour job limit, CLAUDE.md rule 1).
+  shard_time_budget_s: 17000
+  max_mrf_bytes_note: "hospital MRFs stream with allow_large=True (D-011)"

@@ -1,0 +1,154 @@
+# Candidate public-website domains for California hospitals and health systems.
+#
+# Status: CANDIDATES, NOT FACTS. No federal or (reachable) state dataset lists hospital
+# websites (docs/plan.md, M2). This list was drafted from general knowledge of California
+# health systems and is meant to be reviewed and extended. The pipeline uses a domain only
+# after fetching https://<domain>/cms-hpt.txt (or https://www.<domain>/cms-hpt.txt) and
+# matching one of its entries to a hospital in the universe; every attempt, success or
+# failure, is recorded in data/<month>/hospitals/discovery_domains.parquet (D-017).
+#
+# Hospitals that no verified domain covers are reported as "website not found by
+# ClearCare", which is a gap in our discovery, NOT a compliance failure by the hospital.
+version: 1
+domains:
+  # multi-hospital systems
+  - sutterhealth.org
+  - dignityhealth.org
+  - commonspirit.org
+  - providence.org
+  - adventisthealth.org
+  - primehealthcare.com
+  - kp.org
+  - healthy.kaiserpermanente.org
+  - scripps.org
+  - sharp.com
+  - memorialcare.org
+  - uclahealth.org
+  - ucsfhealth.org
+  - health.ucdavis.edu
+  - health.ucsd.edu
+  - ucihealth.org
+  - stanfordhealthcare.org
+  - cedars-sinai.org
+  - keckmedicine.org
+  - lluh.org
+  - johnmuirhealth.com
+  - ahmchealth.com
+  - pihhealth.org
+  - emanatehealth.org
+  - hoag.org
+  - cottagehealth.org
+  - communitymedical.org
+  - montagehealth.org
+  - palomarhealth.org
+  - cmhshealth.org
+  - tenethealth.com
+  - uhsinc.com
+  - hcahealthcare.com
+  - kpchealth.com
+  - alamedahealthsystem.org
+  - dhs.lacounty.gov
+  - bannerhealth.com
+  - trinity-health.org
+  # county / public hospitals
+  - scvmc.org
+  - hhs.sccgov.org
+  - smchealth.org
+  - ruhealth.org
+  - arrowheadregional.org
+  - natividad.com
+  - cchealth.org
+  - kernmedical.com
+  - vchca.org
+  - sjgh.org
+  - zuckerbergsanfranciscogeneral.org
+  - sf.gov
+  # single hospitals and districts
+  - elcaminohealth.org
+  - kaweahhealth.org
+  - enloe.org
+  - eisenhowerhealth.org
+  - torrancememorial.org
+  - huntingtonhealth.org
+  - cityofhope.org
+  - salinasvalleyhealth.com
+  - marinhealth.org
+  - northbay.org
+  - washingtonhospital.org
+  - valleypres.org
+  - hollywoodpresbyterian.com
+  - dameron.org
+  - sarh.org
+  - pvhmc.org
+  - chinesehospital-sf.org
+  - samc.com
+  - redlandshospital.org
+  - henrymayo.com
+  - avhospital.org
+  - sgmh.org
+  - lompocvmc.com
+  - sonomavalleyhospital.org
+  - orovillehospital.com
+  - marshallmedical.org
+  - bartonhealth.org
+  - tfhd.com
+  - nih.org
+  - mammothhospital.com
+  - sihd.org
+  - kdhcd.org
+  - pmhd.org
+  - sierraview.org
+  - ovhd.com
+  - hazelhawkins.com
+  - meememorial.org
+  - mayersmemorial.com
+  - pdh.org
+  - ephc.org
+  - senecahospital.org
+  - jcf-hospital.com
+  - shchd.org
+  - mchd.org
+  - fairchildmed.org
+  - modocmedicalcenter.org
+  - rrh.org
+  - bvchd.com
+  - paloverdehospital.org
+  - catalinaislandhealth.org
+  - kvhd.org
+  - mchcares.com
+  - orchardhospital.com
+  - casacolina.org
+  - collegehospitals.com
+  - mlkch.org
+  - alhambrahospital.com
+  - pacificahospital.com
+  - fresnosurgicalhospital.com
+  - missioncommunityhospital.org
+  - whittierhospital.com
+  - sanramonmedctr.com
+  - doctorsmanteca.com
+  - dmc-modesto.com
+  - emanuelmedicalcenter.org
+  - desertcarenetwork.com
+  - jfkmemorialhosp.com
+  - southwesthealthcare.com
+  - temeculavalleyhospital.com
+  - coronaregional.com
+  - palmdaleregional.com
+  - riversidecommunityhospital.com
+  - losrobleshospital.com
+  - goodsamsanjose.com
+  - regionalmedicalsanjose.com
+  - madera.org
+  - coalingaregional.com
+  - colusamedicalcenter.com
+  - hidesertmedicalcenter.org
+  - barstowhospital.com
+  - doctorshosp.com
+  - eladh.com
+  - ladowntownmc.com
+  - coastplazahospital.com
+  - lacommunityhospital.com
+  - patientshospital.org
+  - laguna-honda.org
+  - stjoes.org

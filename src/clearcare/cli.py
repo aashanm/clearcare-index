@@ -130,10 +130,55 @@ def universe(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
 
 
 @app.command()
-def hospitals(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
+def hospitals(
+    month: MonthOpt,
+    config_dir: ConfigOpt = None,
+    step: Annotated[str, typer.Option(help="discover | fetch | combine | all")] = "all",
+    sample: Annotated[
+        bool, typer.Option("--sample", help="Only the seeded sample of hospitals (scope.yaml).")
+    ] = False,
+    ccn: Annotated[list[str] | None, typer.Option(help="Only these CCNs (repeatable).")] = None,
+    shard: Annotated[
+        str | None, typer.Option(help="k/n: fetch only shard k of n (0-based).")
+    ] = None,
+) -> None:
     """Discover cms-hpt.txt files, parse hospital MRFs, build fct_hospital_rates."""
-    load_config(config_dir)
-    _not_yet("hospitals", "M2")
+    from clearcare.hospitals.discovery import sample_ccns
+    from clearcare.hospitals.stage import HospitalsStage
+    from clearcare.runctx import RunContext
+
+    if step not in ("discover", "fetch", "combine", "all"):
+        raise typer.BadParameter("step must be discover, fetch, combine or all")
+    shard_t: tuple[int, int] | None = None
+    if shard:
+        k, n = (int(x) for x in shard.split("/"))
+        if not 0 <= k < n:
+            raise typer.BadParameter("--shard must be k/n with 0 <= k < n")
+        shard_t = (k, n)
+    cfg = load_config(config_dir)
+    out: dict = {}
+    with RunContext(cfg, month) as ctx:
+        st = HospitalsStage(ctx, config_dir)
+        if step in ("discover", "all"):
+            out["discover"] = st.discover()
+        ccns = list(ccn) if ccn else None
+        if sample:
+            import polars as pl
+
+            matches = pl.read_parquet(ctx.paths.stage("hospitals") / "mrf_match.parquet")
+            ccns = sample_ccns(matches, cfg.scope.sample.hospitals, cfg.scope.sample.seed)
+            out["sample_ccns"] = ccns
+        if step in ("fetch", "all"):
+            urls = st.urls_for(ccns, shard_t)
+            name = (
+                f"{shard_t[0]:03d}of{shard_t[1]:03d}"
+                if shard_t
+                else ("sample" if sample else "all")
+            )
+            out["fetch"] = st.fetch(urls, name)
+        if step in ("combine", "all") and not shard_t:
+            out["combine"] = st.combine(ccns)
+    typer.echo(json.dumps(out, indent=2, default=str))
 
 
 @app.command()

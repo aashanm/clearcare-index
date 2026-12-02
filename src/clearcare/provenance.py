@@ -37,7 +37,7 @@ PARSER_VERSIONS: dict[str, str] = {
     "reference.clfs_benchmark": "1.0.0",
     "crosswalk.hospital_ids": "1.1.0",
     "universe.dim_hospital": "1.0.0",
-    "hospitals.cms_hpt_txt": "1.0.0",
+    "hospitals.cms_hpt_txt": "1.1.0",
     "hospitals.mrf_csv_tall": "1.0.0",
     "hospitals.mrf_csv_wide": "1.0.0",
     "hospitals.mrf_json": "1.0.0",

@@ -7,6 +7,7 @@ confidence flag, so a wrong fuzzy match is visible downstream rather than silent
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 _PUNCT = re.compile(r"[^A-Z0-9 ]+")
 _SPACES = re.compile(r"\s+")
@@ -111,10 +112,12 @@ def norm_name(text: str | None) -> str:
     return " ".join(t for t in clean(text).split() if t not in _NAME_NOISE)
 
 
+@lru_cache(maxsize=262_144)
 def name_tokens(text: str | None) -> frozenset[str]:
     return frozenset(norm_name(text).split())
 
 
+@lru_cache(maxsize=262_144)
 def distinctive_tokens(text: str | None) -> frozenset[str]:
     toks = name_tokens(text)
     return frozenset(t for t in toks if t not in _NAME_GENERIC)

@@ -15,8 +15,8 @@ pair on availability, completeness, overlap, concordance, plausibility, conflict
 | Milestone | Scope | Status |
 |---|---|---|
 | M0 | Repo skeleton, polite HTTP client with provenance, config, CI | done (CI pending repo) |
-| M1 | Reference data and the California hospital universe (`dim_hospital`) | next |
-| M2 | Hospital price files (`fct_hospital_rates`, availability and completeness) | planned |
+| M1 | Reference data and the California hospital universe (`dim_hospital`) | done |
+| M2 | Hospital price files (`fct_hospital_rates`, availability and completeness) | sample done; full run on Actions pending |
 | M3 | Insurer TiC files (`fct_insurer_rates`) | planned |
 | M4 | dbt models: normalize, match, score | planned |
 | M5 | Publish: Hugging Face dataset, scorecard site, methodology | planned |

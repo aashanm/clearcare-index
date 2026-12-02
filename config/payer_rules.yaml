@@ -1,0 +1,60 @@
+# Payer/plan name -> insurer + line of business, for hospital MRF rows.
+#
+# Rules are Python regular expressions, matched case-insensitively against
+# "<payer_name> | <plan_name>". The first insurer rule that matches wins; then the first
+# line-of-business rule that matches wins (default: commercial). Anything matching no
+# insurer rule is logged in reports/payer_names_unmapped.csv with row counts, so this file
+# can be extended from evidence. Judgment calls are in docs/decisions.md (D-019).
+version: 3
+
+insurers:
+  # Order matters: Blue Shield before the generic Blue Cross rule, so "Blue Shield of
+  # California" never maps to Anthem.
+  - id: blue_shield_ca
+    patterns:
+      # not when "blue cross" appears anywhere ("Blue Cross Blue Shield" = BCBS plans)
+      - '^(?!.*\bblue\s*cross\b).*\bblue\s*shield\b'
+      - '\bbsc\b'
+      - '\bbs\s*of\s*ca'
+  - id: anthem_bc_ca
+    patterns:
+      - '\banthem\b'
+      - '\bblue\s*cross\b(?!\s*(and|&|/)?\s*blue\s*shield)'
+      - '\belevance\b'
+  - id: uhc
+    patterns:
+      - '\bunited\s*health\s*care\b'
+      - '\bunitedhealthcare\b'
+      - '\bunited\s*healthcare\b'
+      - '\buhc\b'
+      - '\bunited\s*health\b'
+      - '^\s*united\s*(\||$)'      # payer_name exactly "United" (seen in 2026-12 sample)
+      - '\baarp\b'                  # AARP-branded Medicare plans are insured by UnitedHealthcare
+  - id: aetna
+    patterns:
+      - '\baetna\b'
+  - id: cigna
+    patterns:
+      - '\bcigna\b'
+      - '\bevernorth\b'
+
+# Recorded but not one of the five insurers (kept out of the unmapped log's top lines).
+other_known:
+  - id: bcbs_out_of_area
+    patterns: ['\bblue\s*cross\s*(and|&|/)?\s*blue\s*shield\b', '\bbcbs\b', '\bbluecard\b']
+  - id: kaiser
+    patterns: ['\bkaiser\b']
+  - id: medicare_ffs
+    patterns: ['^\s*medicare\s*(\||$)', '\bmedicare\s*(part\s*a|part\s*b|ffs|fee.for.service)\b']
+  - id: medi_cal_ffs
+    patterns: ['^\s*medi-?cal\s*(\||$)', '^\s*medicaid\s*(\||$)']
+
+lines_of_business:
+  - id: medicare_advantage
+    patterns: ['\bmedicare\b', '\badvantage\b', '\bsenior\b', '\bd-?snp\b', '\b(hmo|ppo)\s*ma\b', '\bma\s*(hmo|ppo|pd)\b', '\bdual\b']
+  - id: medicaid
+    patterns: ['\bmedi-?cal\b', '\bmedicaid\b', '\bcal\s*optima\b', '\bl\.?a\.?\s*care\b', '\bhealth\s*net\s*community\b']
+  - id: exchange
+    patterns: ['\bcovered\s*california\b', '\bexchange\b', '\bmarketplace\b', '\bindividual\b', '\bifp\b', '\bon[- ]exchange\b']
+  - id: workers_comp
+    patterns: ['\bworkers?\W*comp', '\bwc\b']
