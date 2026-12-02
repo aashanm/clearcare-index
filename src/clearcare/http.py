@@ -172,6 +172,7 @@ class PoliteClient:
         sleep: Callable[[float], None] = time.sleep,
         rng: random.Random | None = None,
         verify: bool = True,
+        on_fetch: Callable[[dict], None] | None = None,
     ) -> None:
         if not user_agent or "ClearCareIndex" not in user_agent:
             raise ValueError("user_agent must identify the project (contain 'ClearCareIndex')")
@@ -191,6 +192,9 @@ class PoliteClient:
         self._robots: dict[str, RobotsInfo] = {}
         self._robots_lock = threading.Lock()
         self.events: list[dict] = []  # notable politeness events (long crawl delays, etc.)
+        # Called once per stream() with the final FetchRecord (or the error), for the run's
+        # fetch log. Must not raise.
+        self.on_fetch = on_fetch
         self._client = httpx.Client(
             headers={"User-Agent": user_agent, "Accept-Encoding": "gzip, deflate"},
             follow_redirects=False,
@@ -317,7 +321,7 @@ class PoliteClient:
     ) -> tuple[httpx.Response, int, tuple[str, ...]]:
         """GET `url`, following redirects manually. Returns an open streaming response."""
         hops: list[str] = []
-        current = url
+        current = url.strip()
         attempts = 0
         for _ in range(MAX_REDIRECTS + 1):
             key = self._host_key(current)
@@ -352,6 +356,10 @@ class PoliteClient:
                         )
                         err = FetchError(kind, current, str(e), attempts=attempts)
                     except (httpx.RemoteProtocolError, httpx.ReadError) as e:
+                        err = FetchError("protocol", current, str(e), attempts=attempts)
+                    except (httpx.InvalidURL, httpx.UnsupportedProtocol, ValueError) as e:
+                        raise FetchError("invalid_url", current, str(e), attempts=attempts) from e
+                    except httpx.HTTPError as e:
                         err = FetchError("protocol", current, str(e), attempts=attempts)
                     else:
                         err = None
@@ -392,7 +400,21 @@ class PoliteClient:
     @contextmanager
     def stream(self, url: str, *, allow_large: bool = False) -> Iterator[Download]:
         """Open `url` for streaming. Holds the host's single connection slot while open."""
-        resp, attempts, hops = self._request_with_retries(url)
+        try:
+            resp, attempts, hops = self._request_with_retries(url)
+        except FetchError as e:
+            self._emit(
+                {
+                    "url": url,
+                    "fetched_at": utc_now_iso(),
+                    "complete": False,
+                    "error_kind": e.kind,
+                    "status_code": e.status_code,
+                    "attempts": e.attempts,
+                    "message": str(e)[:500],
+                }
+            )
+            raise
         key = self._host_key(str(resp.url))
         st = self._host(key)
         clen_raw = resp.headers.get("content-length")
@@ -412,6 +434,7 @@ class PoliteClient:
         limit = None if allow_large else self.large_download_bytes
         if limit is not None and clen is not None and clen > limit:
             resp.close()
+            self._emit({**record.as_dict(), "error_kind": "too_large"})
             raise FetchError(
                 "too_large",
                 url,
@@ -421,10 +444,29 @@ class PoliteClient:
             )
         with st.lock:
             dl = Download(resp, record, limit)
+            error_kind: str | None = None
             try:
                 yield dl
+            except FetchError as e:
+                error_kind = e.kind
+                raise
+            except BaseException as e:
+                error_kind = f"consumer:{type(e).__name__}"
+                raise
             finally:
                 resp.close()
+                entry = dl.record.as_dict()
+                if error_kind:
+                    entry["error_kind"] = error_kind
+                self._emit(entry)
+
+    def _emit(self, entry: dict) -> None:
+        if self.on_fetch is None:
+            return
+        try:
+            self.on_fetch(entry)
+        except Exception:  # the log must never break a fetch
+            log.exception("fetch log hook failed")
 
     def get_bytes(self, url: str, *, max_bytes: int = 256 * 1024**2) -> tuple[bytes, FetchRecord]:
         """Fetch a small resource fully into memory."""

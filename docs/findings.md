@@ -58,3 +58,59 @@ Each entry: what, where, evidence, impact, status.
 * **Impact:** Minor. Tools that load the official list as one code per row will mis-parse
   four of the 70 services. We expand these explicitly if any are added to the panel.
 * **Status:** noted.
+
+## F-007 NPPES withholds every organization's EIN
+
+* **Where:** NPPES Data Dissemination V.2, November 2026, column
+  `Employer Identification Number (EIN)` (also `Parent Organization TIN`).
+* **Evidence:** All 1,990,237 organization rows read; every one of the 3,290 CA hospital
+  organizations we kept has the literal value `<UNAVAIL>`.
+* **Impact:** The public NPI registry cannot link an NPI to a TIN, yet insurer TiC files
+  identify providers by TIN + NPI. TINs have to come from the hospitals' own MRF file names
+  (45 CFR 180.50(d)(5) requires the EIN there) and from the TiC files themselves.
+* **Status:** structural; TINs filled in M2/M3.
+
+## F-008 One NPI, several hospitals (CCNs)
+
+* **Where:** Hospital Enrollments + NPPES, 2026-11.
+* **Evidence:** NPI 1811946734 "SUTTER VALLEY HOSPITALS" is linked to three CCNs in three
+  cities: 050014 (Jackson), 050108 (Sacramento), 050498 (Auburn). Loma Linda University
+  Medical Center (050327) and Loma Linda University Children's Hospital (050778) share one
+  street address and at least 20 NPIs.
+* **Impact:** Insurer files key rates by NPI/TIN, not CCN. Where one NPI bills for several
+  licensed hospitals, an insurer rate cannot be attributed to one hospital, and the two
+  disclosures cannot be compared hospital by hospital. Scored pairs carry an
+  `npi_shared_across_ccns` flag (M4).
+* **Status:** structural; flagged.
+
+## F-009 CMS-specified shoppable service 93000 has no hospital outpatient payment
+
+* **Where:** OPPS Addendum B, October 2026: CPT 93000 (ECG with interpretation) has status
+  indicator `M` (not paid under OPPS); 93005 (tracing only) has SI `Q1`, APC 5733, $60.27.
+  77067 (screening mammography) has SI `A` (paid under a different fee schedule).
+* **Impact:** 93000 is on CMS's list of 70 shoppable services that hospitals must display,
+  but under Medicare hospitals bill the technical component (93005), not the global code.
+  Expect hospital MRFs to list 93005 and insurer files to carry 93000 for physicians, so a
+  93000-only comparison will show low overlap for reasons unrelated to transparency.
+* **Status:** supports adding 93005 to the panel (D-005 suggestion).
+
+## F-010 Five active hospitals have no Medicare enrollment record
+
+* **Where:** POS Q3 2026 vs Hospital Enrollments 2026-11.
+* **Evidence:** CCNs 050125 (Regional Medical Center of San Jose; also F-001), 050369
+  (Emanate Health Queen of the Valley), 050587 (Loma Linda University Medical Center
+  campus), 050616 (St. John's Hospital Camarillo) and 051306 (Glenn Medical Center, CAH)
+  are active in POS with no enrollment row. Glenn Medical Center's CAH status was publicly
+  reported as lost in 2025; a stale POS record is likely (not verified).
+* **Impact:** These five hospitals' NPIs come from NPPES matching only (medium confidence).
+  If POS is stale, they may not belong in the universe.
+* **Status:** open; kept in the universe and flagged by `npi_link_confidence = medium`.
+
+## F-011 OB DRGs have no hospital-level Medicare data in California
+
+* **Where:** Medicare Inpatient Hospitals by Provider and Service, DY2024.
+* **Evidence:** No CA hospital has a row for MS-DRG 807 or 788 (cells under 11 discharges
+  are suppressed); the CA state rows have only 107 and 47 discharges.
+* **Impact:** Plausibility checks for childbirth use the state-level average or none.
+  As predicted in D-005.
+* **Status:** handled (fallback to state, then national).

@@ -1,0 +1,29 @@
+{
+  "@type": "dcat:Catalog",
+  "dataset": [
+    {"title": "Widget File : 2026-04-01", "modified": "2026-05-01",
+     "landingPage": {"title": "Widget File"},
+     "temporal": [{"startDate": "2026-04-01", "endDate": "2026-06-30"}],
+     "distribution": [
+       {"format": "API", "accessURL": "https://example.test/api/q2"},
+       {"downloadURL": "https://example.test/files/widget_q2.csv", "mediaType": "text/csv", "format": "CSV"}
+     ]},
+    {"title": "Widget File : 2026-07-01", "modified": "2026-10-16",
+     "landingPage": {"title": "Widget File"},
+     "temporal": [{"startDate": "2026-07-01", "endDate": "2026-09-30"}],
+     "describedBy": {"downloadURL": "https://example.test/files/layout.pdf"},
+     "distribution": [
+       {"downloadURL": "https://example.test/files/widget_q3.csv", "mediaType": "text/csv", "format": "CSV"}
+     ]},
+    {"title": "Widget File : 2027-01-01", "modified": "2027-02-01",
+     "landingPage": {"title": "Widget File"},
+     "temporal": [{"startDate": "2027-01-01", "endDate": "2027-03-31"}],
+     "distribution": [
+       {"downloadURL": "https://example.test/files/widget_2027q1.csv", "mediaType": "text/csv"}
+     ]},
+    {"title": "Gadget File : 2026-01-01", "modified": "2026-02-01",
+     "landingPage": {"title": "Gadget File"},
+     "temporal": [{"startDate": "2026-01-01", "endDate": "2026-12-31"}],
+     "distribution": [{"format": "API", "accessURL": "https://example.test/api/gadget"}]}
+  ]
+}

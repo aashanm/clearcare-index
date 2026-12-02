@@ -57,6 +57,8 @@ def main(
         level=logging.DEBUG if verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    if not verbose:
+        logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @app.command()
@@ -80,18 +82,51 @@ def config_check(config_dir: ConfigOpt = None) -> None:
     typer.echo(json.dumps(summary, indent=2))
 
 
+RefreshOpt = Annotated[
+    bool,
+    typer.Option(
+        "--refresh",
+        help="Re-resolve inputs and accept changed source bytes (default: replay manifest).",
+    ),
+]
+
+
 @app.command()
-def reference(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
+def reference(
+    month: MonthOpt,
+    config_dir: ConfigOpt = None,
+    refresh: RefreshOpt = False,
+    skip_nppes: Annotated[
+        bool, typer.Option("--skip-nppes", help="Skip the 1 GB NPPES file (dev only).")
+    ] = False,
+) -> None:
     """Download and stage reference data (POS, enrollments, NPPES, Medicare benchmarks)."""
-    load_config(config_dir)
-    _not_yet("reference", "M1")
+    from clearcare.reference.stage import ReferenceStage
+    from clearcare.runctx import RunContext
+
+    cfg = load_config(config_dir)
+    with RunContext(cfg, month, refresh=refresh) as ctx:
+        stats = ReferenceStage(ctx).run(skip_nppes=skip_nppes)
+    typer.echo(json.dumps(stats, indent=2, sort_keys=True, default=str))
 
 
 @app.command()
 def universe(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
     """Build dim_hospital for the configured state and write the QA report."""
-    load_config(config_dir)
-    _not_yet("universe", "M1")
+    from clearcare.crosswalk.universe import build_universe
+    from clearcare.runctx import RunContext
+
+    cfg = load_config(config_dir)
+    with RunContext(cfg, month) as ctx:
+        qa = build_universe(ctx)
+    typer.echo(
+        json.dumps(
+            {k: qa[k] for k in ("universe", "ipps")}
+            | {"links": {k: qa["links"][k] for k in ("by_method", "ccn_best_confidence")}},
+            indent=2,
+            default=str,
+        )
+    )
 
 
 @app.command()

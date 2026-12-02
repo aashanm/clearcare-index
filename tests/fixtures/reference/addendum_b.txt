@@ -1,0 +1,8 @@
+	Addendum B.-- OPPS Payment by HCPCS Code for CY 2026 (SYNTHETIC TEST FIXTURE)		
+	Copyright notice line		
+HCPCS Code	Short Descriptor	SI	APC	Relative Weight	Payment Rate	National Unadjusted Copayment	 Minimum Unadjusted Copayment	Note
+0001F	synthetic a	E1						
+29881	synthetic b	J1	5113	36.5681	"$3,342.87"	.	$668.58	
+70553	synthetic c	Q3	5572	3.8990	$356.43	.	$71.29	
+80053	synthetic d	Q4						
+93000	synthetic e	M						

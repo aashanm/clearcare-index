@@ -1,0 +1,8 @@
+2026 Clinical Diagnostic Laboratory Fee Schedule (SYNTHETIC TEST FIXTURE)
+Copyright line
+
+YEAR,HCPCS,MOD,EFF_DATE,INDICATOR,RATE,SHORTDESC,LONGDESC,EXTENDEDLONGDESC
+2026,0001U,,20260101,N,00720.00,synthetic,synthetic,synthetic
+2026,80053,,20260101,N,00010.56,synthetic,"synthetic, with comma",synthetic
+2026,80053,QW,20260101,N,00010.56,synthetic,synthetic,synthetic
+2026,85025,,20260101,N,00007.77,synthetic,synthetic,synthetic

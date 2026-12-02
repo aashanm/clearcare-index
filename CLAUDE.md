@@ -21,7 +21,8 @@ Read this first. Then read `docs/plan.md` (milestones and status), `docs/decisio
    per-host rate limit and single connection, retries/backoff, SHA-256, size guard).
    Never call `httpx`/`requests`/`curl` directly from pipeline code.
 7. **Ask the user before any single download over 2 GB** (`large_download_bytes`), and
-   before anything that could cost money.
+   before anything that could cost money. Exception: hospital MRFs have blanket approval
+   (D-011); they are streamed with `allow_large=True`. Insurer files need a separate OK.
 8. **Determinism.** Same source bytes + same parser version ⇒ byte-identical output. Sort
    before writing (`provenance.write_parquet(sort_by=...)`), no wall-clock values in rows
    except `fetched_at`, no unseeded randomness. Bump the parser's entry in

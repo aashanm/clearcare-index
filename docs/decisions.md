@@ -113,3 +113,37 @@ decision for M3.
 Local runs are for development and the 10-hospital sample only. The full M2 run (and every
 monthly run after it) runs on standard `ubuntu-latest` runners in the public repo,
 `aashanm/clearcare-index`. The User-Agent contact is that repo URL (no email).
+
+## D-013 DRG benchmark measure: average total payment (2026-12-02)
+
+**Decision.** Use `Avg_Tot_Pymt_Amt` (Medicare payment + beneficiary cost sharing + other
+primary payers), not `Avg_Mdcr_Pymt_Amt`. Order of preference per hospital: the hospital's
+own CCN row when it has ≥ 11 discharges (always true, because smaller cells are
+suppressed), then the CA row, then national.
+**Why.** A commercial negotiated rate is the hospital's total payment for the case, so the
+closest Medicare analogue is the total, not Medicare's share.
+**Caveat.** IPPS amounts include outlier and IME/DSH add-ons; commercial DRG rates may not.
+Plausibility bands (50–800%) are wide for this reason.
+
+## D-014 CCN → NPI link methods and confidence (2026-12-02)
+
+See `src/clearcare/crosswalk/hospital_ids.py`. High: Hospital Enrollments. Medium: NPPES
+OSCAR identifier = CCN, or the same street address and ZIP plus a name match (containment
+≥ 0.5 on distinctive tokens). Low: same address, different name; or same city with Dice
+name similarity ≥ 0.8 after removing the city's own words. `dim_hospital.npis` holds
+high + medium; `npis_all` adds low. Matching in M4 uses `npis` by default and reports
+low-only matches separately.
+**Why.** Hospitals bill under many NPIs (departments, labs, units); enrollment shows only
+one (F-002). Address matching recovers most of them; name+city is kept only as a lead.
+
+## D-015 NPPES vintage (2026-12-02)
+
+Latest full monthly V.2 file whose release month is on or before the audit month (for
+2026-12: November 2026). Weekly incremental files are not used.
+
+## D-016 Benchmarks for 93000 and 77067 (2026-12-02)
+
+None in v1. 93000 is not paid under OPPS (F-009) and 77067 is paid under the Physician Fee
+Schedule (status indicator A). Plausibility for these two codes is reported as
+`no_benchmark`. Adding the PFS would need its own (also AMA-licensed) RVU file. Revisit
+if the panel changes.
