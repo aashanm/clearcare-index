@@ -363,3 +363,13 @@ PPO P3 is a candidate for a later addition (hospitals name "Options PPO" plans t
   someone's behalf).
 * GitHub Pages: one static page (no external assets, works without JavaScript) plus CSV
   and Parquet downloads of the two marts. Sample runs never deploy.
+
+## D-027 Monthly schedule (2026-12-04)
+
+The monthly workflow runs at 09:00 UTC on the 3rd of each month and audits the current
+month. Insurers post TiC files dated the 1st (UHC, Cigna) or keyed to the month (Anthem);
+the 3rd leaves two days for late posting. A `setup` job resolves the month once (the
+`month` input on manual runs, else the current UTC month) and every job reads it, so
+artifact names agree across the run. Manual runs still accept any month and the
+10-hospital sample flag; sample runs never deploy the site or upload to Hugging Face.
+Everything stays on free GitHub-hosted runners in a public repository.

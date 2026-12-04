@@ -1,4 +1,4 @@
-# Plan: M0–M5
+# Plan: M0–M6
 
 Status as of 2026-12-01. Each milestone ends with a checkpoint: what was built, test
 results, sample output, open questions.
@@ -118,3 +118,10 @@ workflow's `publish` job uploads to Hugging Face when configured and hands the s
 https://aashanm.github.io/clearcare-index/. What is and is not published: D-026.
 Waiting on the project owner: a Hugging Face account/org, then `publish.hf_repo` and the
 `HF_TOKEN` secret.
+
+## M6: Monthly automation (2026-12-04)
+
+Cron `0 9 3 * *` on `.github/workflows/monthly.yml` (D-027): prepare → hospital MRF matrix
+(16 shards) and insurer matrix (one job per host) in parallel → combine both sides →
+transform (dbt) → publish (bundle, Hugging Face if configured) → pages. First scheduled run:
+2027-01-03.

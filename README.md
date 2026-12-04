@@ -16,11 +16,11 @@ pair on availability, completeness, overlap, concordance, plausibility, conflict
 |---|---|---|
 | M0 | Repo skeleton, polite HTTP client with provenance, config, CI | done |
 | M1 | Reference data and the California hospital universe (`dim_hospital`) | done |
-| M2 | Hospital price files (`fct_hospital_rates`, availability and completeness) | sample done; full run on Actions |
-| M3 | Insurer TiC files (`fct_tic_rates`) | UHC, Cigna, Anthem built; Blue Shield CA and Aetna pending (F-022) |
+| M2 | Hospital price files (`fct_hospital_rates`, availability and completeness) | done; 2026-12: 167 of 315 files usable |
+| M3 | Insurer TiC files (`fct_tic_rates`) | UHC, Cigna, Anthem done; Blue Shield CA and Aetna pending (F-022) |
 | M4 | dbt models: normalize, match, score (`mart_key_comparison`, `mart_pair_scores`) | built; scored on the 2026-12 full run |
 | M5 | Publish: Hugging Face dataset, scorecard site, methodology | built; Pages enabled, Hugging Face waiting on account |
-| M6 | Monthly automation | planned |
+| M6 | Monthly automation | built; cron on the 3rd of each month (first run 2027-01-03) |
 
 ## What it measures
 

@@ -1,7 +1,8 @@
 name: monthly
 
 # Scheduled end-to-end run. Implemented incrementally: M1-M2 stages are wired here for
-# manual runs; the insurer matrix (M3) and transform (M4) are wired; cron is enabled in M6.
+# manual runs and monthly on a schedule (M6). `setup` resolves the audit month: the input on
+# a manual run, else the current UTC month.
 #
 # Hospital side:
 #   prepare  reference data + dim_hospital + cms-hpt.txt discovery (one job)
@@ -18,23 +19,42 @@ on:
         description: "Only the 10-hospital sample (fast check)"
         type: boolean
         default: false
-  # schedule:
-  #   - cron: "0 9 3 * *"   # TODO(M6): enable once the pipeline runs end to end
+  schedule:
+    # 09:00 UTC on the 3rd: insurers post TiC files on or just after the 1st (D-027).
+    - cron: "0 9 3 * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: monthly-${{ inputs.month }}
+  group: monthly-${{ inputs.month || github.event_name }}
   cancel-in-progress: false
 
 env:
-  MONTH: ${{ inputs.month }}
   SAMPLE_FLAG: ${{ inputs.sample && '--sample' || '' }}
 
 jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      month: ${{ steps.m.outputs.month }}
+    steps:
+      - id: m
+        name: Resolve audit month
+        env:
+          INPUT_MONTH: ${{ inputs.month }}
+        run: |
+          m="${INPUT_MONTH:-$(date -u +%Y-%m)}"
+          [[ "$m" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || { echo "bad month: $m"; exit 1; }
+          echo "month=$m" >> "$GITHUB_OUTPUT"
+          echo "Audit month: $m"
+
   prepare:
+    needs: setup
     runs-on: ubuntu-latest   # standard runner only ($0 budget)
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -50,14 +70,16 @@ jobs:
         run: uv run clearcare hospitals --month "$MONTH" --step discover
       - uses: actions/upload-artifact@v7
         with:
-          name: prepared-${{ inputs.month }}
+          name: prepared-${{ needs.setup.outputs.month }}
           path: |
-            data/${{ inputs.month }}/
+            data/${{ needs.setup.outputs.month }}/
           retention-days: 7
 
   mrf:
-    needs: prepare
+    needs: [setup, prepare]
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 350     # under the 6-hour limit; the shard stops starting downloads at 17000 s
     strategy:
       fail-fast: false
@@ -71,23 +93,25 @@ jobs:
       - run: uv sync --frozen
       - uses: actions/download-artifact@v8
         with:
-          name: prepared-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: prepared-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - name: Fetch and filter MRFs (shard ${{ matrix.shard }}/16)
         run: uv run clearcare hospitals --month "$MONTH" --step fetch $SAMPLE_FLAG --shard "${{ matrix.shard }}/16"
       - uses: actions/upload-artifact@v7
         with:
-          name: mrf-shard-${{ inputs.month }}-${{ matrix.shard }}
+          name: mrf-shard-${{ needs.setup.outputs.month }}-${{ matrix.shard }}
           path: |
-            data/${{ inputs.month }}/hospitals/shards/
-            data/${{ inputs.month }}/fetch_log.jsonl
+            data/${{ needs.setup.outputs.month }}/hospitals/shards/
+            data/${{ needs.setup.outputs.month }}/fetch_log.jsonl
           retention-days: 7
           if-no-files-found: warn
 
   combine:
-    needs: mrf
+    needs: [setup, mrf]
     if: ${{ !cancelled() && needs.mrf.result != 'skipped' }}
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -97,11 +121,11 @@ jobs:
       - run: uv sync --frozen
       - uses: actions/download-artifact@v8
         with:
-          name: prepared-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: prepared-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - uses: actions/download-artifact@v8
         with:
-          pattern: mrf-shard-${{ inputs.month }}-*
+          pattern: mrf-shard-${{ needs.setup.outputs.month }}-*
           path: shards-in/
       - name: Gather shard outputs
         run: |
@@ -112,20 +136,22 @@ jobs:
         run: uv run clearcare hospitals --month "$MONTH" --step combine $SAMPLE_FLAG
       - uses: actions/upload-artifact@v7
         with:
-          name: hospital-side-${{ inputs.month }}
+          name: hospital-side-${{ needs.setup.outputs.month }}
           path: |
-            data/${{ inputs.month }}/**/*.parquet
-            data/${{ inputs.month }}/reports/**
-            data/${{ inputs.month }}/manifest.json
-            data/${{ inputs.month }}/fetch_log*.jsonl
+            data/${{ needs.setup.outputs.month }}/**/*.parquet
+            data/${{ needs.setup.outputs.month }}/reports/**
+            data/${{ needs.setup.outputs.month }}/manifest.json
+            data/${{ needs.setup.outputs.month }}/fetch_log*.jsonl
           retention-days: 30
 
   # Insurer side (M3). Runs in parallel with the hospital matrix: it only needs `prepare`
   # (hospital NPIs from M1, MRF-file EINs from discovery). Raw TiC files are streamed and
   # filtered in memory; only derived Parquet is uploaded.
   tic-discover:
-    needs: prepare
+    needs: [setup, prepare]
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 120
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
@@ -137,8 +163,8 @@ jobs:
       - run: uv sync --frozen
       - uses: actions/download-artifact@v8
         with:
-          name: prepared-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: prepared-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - name: Discover insurer TOCs
         run: uv run clearcare tic --month "$MONTH" --step discover
       - id: matrix
@@ -146,13 +172,15 @@ jobs:
         run: echo "matrix=$(uv run clearcare tic --month "$MONTH" --step matrix)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
-          name: tic-discovered-${{ inputs.month }}
-          path: data/${{ inputs.month }}/tic/
+          name: tic-discovered-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/tic/
           retention-days: 7
 
   tic:
-    needs: [prepare, tic-discover]
+    needs: [setup, prepare, tic-discover]
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 350     # one host's files in sequence; the biggest (UHC, ~9 GB gzip) fits
     strategy:
       fail-fast: false
@@ -165,12 +193,12 @@ jobs:
       - run: uv sync --frozen
       - uses: actions/download-artifact@v8
         with:
-          name: prepared-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: prepared-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - uses: actions/download-artifact@v8
         with:
-          name: tic-discovered-${{ inputs.month }}
-          path: data/${{ inputs.month }}/tic/
+          name: tic-discovered-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/tic/
       - name: Stream-filter in-network files (${{ matrix.host }})
         env:
           FILES: ${{ matrix.files }}
@@ -180,17 +208,19 @@ jobs:
           uv run clearcare tic --month "$MONTH" --step fetch "${args[@]}"
       - uses: actions/upload-artifact@v7
         with:
-          name: tic-shard-${{ inputs.month }}-${{ matrix.host }}
+          name: tic-shard-${{ needs.setup.outputs.month }}-${{ matrix.host }}
           path: |
-            data/${{ inputs.month }}/tic/shards/
-            data/${{ inputs.month }}/fetch_log.jsonl
+            data/${{ needs.setup.outputs.month }}/tic/shards/
+            data/${{ needs.setup.outputs.month }}/fetch_log.jsonl
           retention-days: 7
           if-no-files-found: warn
 
   tic-combine:
-    needs: [tic-discover, tic]
+    needs: [setup, tic-discover, tic]
     if: ${{ !cancelled() && needs.tic-discover.result == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -200,11 +230,11 @@ jobs:
       - run: uv sync --frozen
       - uses: actions/download-artifact@v8
         with:
-          name: tic-discovered-${{ inputs.month }}
-          path: data/${{ inputs.month }}/tic/
+          name: tic-discovered-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/tic/
       - uses: actions/download-artifact@v8
         with:
-          pattern: tic-shard-${{ inputs.month }}-*
+          pattern: tic-shard-${{ needs.setup.outputs.month }}-*
           path: tic-in/
       - name: Gather shard outputs
         run: |
@@ -215,20 +245,22 @@ jobs:
         run: uv run clearcare tic --month "$MONTH" --step combine
       - uses: actions/upload-artifact@v7
         with:
-          name: tic-side-${{ inputs.month }}
+          name: tic-side-${{ needs.setup.outputs.month }}
           path: |
-            data/${{ inputs.month }}/tic/*.parquet
-            data/${{ inputs.month }}/tic/discover_summary.json
-            data/${{ inputs.month }}/reports/tic_availability.md
-            data/${{ inputs.month }}/fetch_log_tic.jsonl
+            data/${{ needs.setup.outputs.month }}/tic/*.parquet
+            data/${{ needs.setup.outputs.month }}/tic/discover_summary.json
+            data/${{ needs.setup.outputs.month }}/reports/tic_availability.md
+            data/${{ needs.setup.outputs.month }}/fetch_log_tic.jsonl
           retention-days: 30
 
   # Normalize, match and score (M4): dbt-duckdb over the two sides' Parquet. Runs when the
   # hospital side succeeded; a missing insurer side is scored as unavailable, not skipped.
   transform:
-    needs: [combine, tic-combine]
+    needs: [setup, combine, tic-combine]
     if: ${{ !cancelled() && needs.combine.result == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -238,30 +270,32 @@ jobs:
       - run: uv sync --frozen --group dbt
       - uses: actions/download-artifact@v8
         with:
-          name: hospital-side-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: hospital-side-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          name: tic-side-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: tic-side-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - name: dbt build
         run: uv run clearcare transform --month "$MONTH"
       - uses: actions/upload-artifact@v7
         with:
-          name: marts-${{ inputs.month }}
+          name: marts-${{ needs.setup.outputs.month }}
           path: |
-            data/${{ inputs.month }}/marts/
-            data/${{ inputs.month }}/reports/
+            data/${{ needs.setup.outputs.month }}/marts/
+            data/${{ needs.setup.outputs.month }}/reports/
           retention-days: 30
 
   # Publish (M5): dataset bundle + scorecard site. The Hugging Face upload runs only when
   # config/scope.yaml publish.hf_repo is set and the HF_TOKEN secret exists. Sample runs
   # build everything but never deploy the site.
   publish:
-    needs: [combine, tic-combine, transform]
+    needs: [setup, combine, tic-combine, transform]
     if: ${{ !cancelled() && needs.transform.result == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -271,17 +305,17 @@ jobs:
       - run: uv sync --frozen --group publish
       - uses: actions/download-artifact@v8
         with:
-          name: hospital-side-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: hospital-side-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          name: tic-side-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: tic-side-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - uses: actions/download-artifact@v8
         with:
-          name: marts-${{ inputs.month }}
-          path: data/${{ inputs.month }}/
+          name: marts-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/
       - name: Build bundle and site
         run: uv run clearcare publish --month "$MONTH" --step build
       - name: Upload to Hugging Face
@@ -291,18 +325,20 @@ jobs:
         run: uv run clearcare publish --month "$MONTH" --step upload
       - uses: actions/upload-artifact@v7
         with:
-          name: publish-${{ inputs.month }}
-          path: data/${{ inputs.month }}/publish/
+          name: publish-${{ needs.setup.outputs.month }}
+          path: data/${{ needs.setup.outputs.month }}/publish/
           retention-days: 30
       - uses: actions/upload-pages-artifact@v5.0.0
         if: ${{ !inputs.sample }}
         with:
-          path: data/${{ inputs.month }}/publish/site/
+          path: data/${{ needs.setup.outputs.month }}/publish/site/
 
   pages:
-    needs: publish
+    needs: [setup, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' && !inputs.sample }}
     runs-on: ubuntu-latest
+    env:
+      MONTH: ${{ needs.setup.outputs.month }}
     timeout-minutes: 15
     permissions:
       pages: write
