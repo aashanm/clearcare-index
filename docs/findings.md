@@ -300,3 +300,35 @@ Each entry: what, where, evidence, impact, status.
   infer which file is which network from opaque codes (here, BCBS plan code 040, network
   05C0) and from the names of the plans that point to it (D-021).
 * **Status:** recorded.
+
+## F-025 UHC's California "Select Plus" file omits hospitals that bill UHC commercial plans
+
+* **Where:** `2026-12-01_UnitedHealthcare-Benefits-Plan-of-California_Insurer_Select-Plus_657_in-network-rates.json.gz`
+  (8.7 GiB gzip, 186 GB uncompressed; streamed in full on Actions run 47240997098).
+* **Evidence:** the file lists 112 of the 315 California hospitals in its provider groups
+  (by NPI or EIN). 75 hospitals whose own MRFs list UHC commercial rates, and that UHC's
+  California HMO file does list, are absent. An independent check confirmed it: a
+  bounded read of the file's first 200 MB compressed (all of `provider_references`, which
+  ends at byte 31.7 M uncompressed, plus 5.5 GB of rates) found none of eight sampled
+  hospitals' NPIs or EINs, while a control on three hospitals the pipeline did find
+  matched all of them.
+* **Impact:** "Select Plus 657" was chosen because it is the network most plans reference in
+  the California entity's index (D-021), but it is not the network most of these
+  hospitals contract under. Their UHC PPO rates are probably in another entity's file
+  (e.g. a national UnitedHealthcare Insurance Company network). UHC Select Plus overlap is
+  therefore near zero for reasons of network choice, not of data quality. The scorecard
+  says so rather than scoring those pairs as disagreement (`relationship = hospital_only`).
+* **Status:** open. Network selection for UHC to be revisited (see open question in plan).
+
+## F-026 One hospital system's UHC rates are uniformly ~24 % above UHC's own file
+
+* **Where:** Community Regional Medical Center (050060), Clovis Community Medical Center
+  (050492) and Fresno Surgical Hospital (050708) MRFs vs the UHC Select Plus file, 2026-12.
+* **Evidence:** for each of nine panel codes the hospitals' UHC commercial rate (the same
+  for their "PPO" and "HMO" plans, e.g. CPT 70553 at $4,525.75) is 1.17–1.25 × the UHC
+  file's institutional rate for the same NPI; median 1.24, consistent across codes and
+  across the three hospitals.
+* **Impact:** a constant multiplier looks like two different contract years (an escalator)
+  rather than random error; at least one of the two public files is out of date. Consumers
+  using either file would see a price that differs from the other by about a quarter.
+* **Status:** recorded; candidate for outreach once confirmed in the next monthly run.

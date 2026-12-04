@@ -9,7 +9,7 @@ bench as (select * from {{ ref('stg_benchmarks') }}),
 n_panel as (select count(*) as n from {{ ref('stg_panel') }}),
 kk as (
     select k.*,
-        k.h_value is not null as h_has, k.t_value is not null as t_has,
+        k.h_median is not null as h_has, k.t_median is not null as t_has,
         b.benchmark_usd
     from k left join bench b using (ccn, code_type, code)
 ),
@@ -27,9 +27,9 @@ agg as (
         count(*) filter (where rate_class in ('fee_schedule', 'case_rate') and benchmark_usd > 0 and h_has)
           + count(*) filter (where rate_class in ('fee_schedule', 'case_rate') and benchmark_usd > 0 and t_has) as vals_benchmarked,
         count(*) filter (where rate_class in ('fee_schedule', 'case_rate') and benchmark_usd > 0 and h_has
-            and h_value / benchmark_usd * 100 between {{ var('plaus_lo') }} and {{ var('plaus_hi') }})
+            and h_median / benchmark_usd * 100 between {{ var('plaus_lo') }} and {{ var('plaus_hi') }})
           + count(*) filter (where rate_class in ('fee_schedule', 'case_rate') and benchmark_usd > 0 and t_has
-            and t_value / benchmark_usd * 100 between {{ var('plaus_lo') }} and {{ var('plaus_hi') }}) as vals_plausible,
+            and t_median / benchmark_usd * 100 between {{ var('plaus_lo') }} and {{ var('plaus_hi') }}) as vals_plausible,
         count(*) filter (where t_has and dollar_class) as t_keys_dollar
     from kk group by all
 ),

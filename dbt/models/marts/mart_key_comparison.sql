@@ -1,10 +1,18 @@
 -- One row per hospital x network x code x rate class seen on either side.
--- Values are medians over a side's rows (a hospital lists one rate per plan; an insurer one
--- per provider group). band (dollar classes, both sides present): exact (|diff| <= $exact), near (ratio in the
+--
+-- Matched values (D-023): a hospital lists one rate per plan and an insurer file one per
+-- provider group, and public data does not say which hospital plan is which network. The
+-- compared pair (h_value, t_value) is therefore the closest pair of distinct rates, one
+-- from each side (smallest relative difference): "does the hospital publish this network's
+-- rate under some plan?". Each side's median, min and max are published for context.
+--
+-- band (dollar classes, both sides present): exact (|diff| <= $exact), near (ratio in the
 -- near band), divergent (ratio outside the divergent band), else apart.
 with h as (select * from {{ ref('int_hospital_keys') }}),
 t as (select * from {{ ref('int_tic_keys') }}),
 p as (select * from {{ ref('int_pairs') }}),
+hv as (select * from {{ ref('int_hospital_values') }}),
+tv as (select * from {{ ref('int_tic_values') }}),
 hk as (
     select p.ccn, p.insurer_id, p.network_id, h.code_type, h.code, h.rate_class
     from p join h on h.ccn = p.ccn and h.insurer_id = p.insurer_id
@@ -12,29 +20,37 @@ hk as (
 tk as (
     select ccn, insurer_id, network_id, code_type, code, rate_class from t
 ),
-k as (select * from hk union select * from tk)
+k as (select * from hk union select * from tk),
+best as (
+    select tv.ccn, tv.network_id, tv.code_type, tv.code, tv.rate_class,
+        -- smallest relative difference; ties broken by value so the choice is deterministic
+        arg_min(hv.value, [coalesce(abs(hv.value - tv.value) / nullif(greatest(abs(hv.value), abs(tv.value)), 0), 0), hv.value, tv.value]) as h_value,
+        arg_min(tv.value, [coalesce(abs(hv.value - tv.value) / nullif(greatest(abs(hv.value), abs(tv.value)), 0), 0), hv.value, tv.value]) as t_value
+    from tv
+    join hv on hv.ccn = tv.ccn and hv.insurer_id = tv.insurer_id and hv.code_type = tv.code_type
+        and hv.code = tv.code and hv.rate_class = tv.rate_class
+    group by all
+)
 select
     k.*,
+    b.h_value, b.t_value,
     h.n_values as h_n_values, h.n_distinct as h_n_distinct, h.n_plans as h_n_plans,
     h.n_conflicting as h_n_conflicting,
-    h.med_value as h_value, h.min_value as h_min, h.max_value as h_max,
+    h.med_value as h_median, h.min_value as h_min, h.max_value as h_max,
     t.n_values as t_n_values, t.n_distinct as t_n_distinct,
     t.n_provider_groups as t_n_provider_groups, t.n_conflicting as t_n_conflicting,
-    t.med_value as t_value, t.min_value as t_min, t.max_value as t_max,
+    t.med_value as t_median, t.min_value as t_min, t.max_value as t_max,
     t.any_npi_match,
-    -- report-only: does any hospital rate fall inside the insurer's range (or vice versa)
-    case when h.min_value is not null and t.min_value is not null
-         then h.min_value <= t.max_value + {{ var('exact_abs_usd') }}
-              and t.min_value <= h.max_value + {{ var('exact_abs_usd') }} end as ranges_overlap,
     k.rate_class in ('fee_schedule', 'case_rate', 'per_diem') as dollar_class,
-    h.med_value / nullif(t.med_value, 0) as ratio,
+    b.h_value / nullif(b.t_value, 0) as ratio,
+    h.med_value / nullif(t.med_value, 0) as ratio_of_medians,
     case
-        when h.med_value is null or t.med_value is null
+        when b.h_value is null or b.t_value is null
              or k.rate_class not in ('fee_schedule', 'case_rate', 'per_diem') then null
-        when abs(h.med_value - t.med_value) <= {{ var('exact_abs_usd') }} then 'exact'
-        when h.med_value / nullif(t.med_value, 0) between {{ var('near_lo') }} and {{ var('near_hi') }} then 'near'
-        when h.med_value / nullif(t.med_value, 0) < {{ var('div_lo') }}
-             or h.med_value / nullif(t.med_value, 0) > {{ var('div_hi') }} then 'divergent'
+        when abs(b.h_value - b.t_value) <= {{ var('exact_abs_usd') }} then 'exact'
+        when b.h_value / nullif(b.t_value, 0) between {{ var('near_lo') }} and {{ var('near_hi') }} then 'near'
+        when b.h_value / nullif(b.t_value, 0) < {{ var('div_lo') }}
+             or b.h_value / nullif(b.t_value, 0) > {{ var('div_hi') }} then 'divergent'
         else 'apart'
     end as band
 from k
@@ -42,3 +58,5 @@ left join h on h.ccn = k.ccn and h.insurer_id = k.insurer_id and h.code_type = k
     and h.code = k.code and h.rate_class = k.rate_class
 left join t on t.ccn = k.ccn and t.network_id = k.network_id and t.code_type = k.code_type
     and t.code = k.code and t.rate_class = k.rate_class
+left join best b on b.ccn = k.ccn and b.network_id = k.network_id and b.code_type = k.code_type
+    and b.code = k.code and b.rate_class = k.rate_class

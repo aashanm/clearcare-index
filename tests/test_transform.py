@@ -140,7 +140,9 @@ def synthetic_month(tmp_path: Path) -> Path:
         _hosp_row("050001", "P1", "MS-DRG", "470", "case_rate", 30000.0),
         _hosp_row("050001", "P2", "MS-DRG", "470", "fee_schedule", 30000.0),
         _hosp_row("050001", "P1", "CPT", "70553", "fee_schedule", 1000.0),
-        _hosp_row("050001", "P2", "CPT", "70553", "fee_schedule", 1000.0),
+        # a second plan at 1400: the median (1200) would read as "apart"; the closest
+        # pair (1000 vs 950) is "near"
+        _hosp_row("050001", "P2", "CPT", "70553", "fee_schedule", 1400.0),
         # one plan, two prices for the same code: a conflict
         _hosp_row("050001", "P1", "CPT", "74177", "fee_schedule", 500.0),
         _hosp_row("050001", "P1", "CPT", "74177", "fee_schedule", 700.0),
@@ -199,6 +201,8 @@ def test_transform_end_to_end(synthetic_month: Path) -> None:
     drg = k.filter(pl.col("code") == "470").row(0, named=True)
     assert drg["rate_class"] == "case_rate" and drg["h_n_plans"] == 2  # "fee schedule" DRG too
     assert k.filter(pl.col("code") == "74177")["h_n_conflicting"][0] == 1
+    mri = k.filter(pl.col("code") == "70553").row(0, named=True)
+    assert (mri["h_value"], mri["t_value"], mri["h_median"]) == (1000.0, 950.0, 1200.0)
 
     s = pl.read_parquet(marts / "mart_pair_scores.parquet")
     row = {(r["ccn"], r["network_id"]): r for r in s.iter_rows(named=True)}

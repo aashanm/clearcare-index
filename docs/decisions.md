@@ -257,9 +257,15 @@ composite.
   with `billing_class = professional` are dropped.
 * **Hospital side is per insurer, not per network.** Hospital MRFs name plans in free text
   that rarely identify a TiC network; every commercial row mapped to the insurer (D-019) is
-  compared with each of that insurer's selected networks. The compared value on each side is
-  the median over its rows (hospital: one per plan; insurer: one per provider group); min,
-  max and a report-only `ranges_overlap` flag are published too.
+  compared with each of that insurer's selected networks.
+* **Compared values: the closest pair.** A hospital lists one rate per plan and the insurer
+  one per provider group, and nothing public says which hospital plan is which network.
+  The compared pair is the closest pair of distinct rates, one from each side (smallest
+  relative difference; ties broken by value). The question is "does the hospital publish
+  this network's rate under some plan?" Comparing medians was tried first and was wrong: on
+  the full 2026-12 data a hospital listing two Anthem plans, one equal to Anthem's rate and
+  one 1.4 × it, read as "apart". Each side's median, min and max and `ratio_of_medians`
+  are published for context, and plausibility uses the medians.
 
 **Components (pair = hospital × network):**
 * availability = mean of (hospital MRF ok, every part of the network file read).
