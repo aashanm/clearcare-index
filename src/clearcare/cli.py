@@ -182,10 +182,35 @@ def hospitals(
 
 
 @app.command()
-def tic(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
-    """Discover insurer TOC files and stream-filter in-network rate files."""
-    load_config(config_dir)
-    _not_yet("tic", "M3")
+def tic(
+    month: MonthOpt,
+    config_dir: ConfigOpt = None,
+    step: Annotated[str, typer.Option(help="discover | matrix | fetch | combine | all")] = "all",
+    insurer: Annotated[list[str] | None, typer.Option(help="Only these insurer ids.")] = None,
+    file: Annotated[
+        list[int] | None, typer.Option(help="fetch: only these rows of tic_files (repeatable).")
+    ] = None,
+) -> None:
+    """Discover insurer TOC files and stream-filter in-network rate files (raw never stored)."""
+    from clearcare.runctx import RunContext
+    from clearcare.tic.stage import TicStage
+
+    if step not in ("discover", "matrix", "fetch", "combine", "all"):
+        raise typer.BadParameter("step must be discover, matrix, fetch, combine or all")
+    cfg = load_config(config_dir)
+    out: dict = {}
+    with RunContext(cfg, month) as ctx:
+        st = TicStage(ctx)
+        if step in ("discover", "all"):
+            out["discover"] = st.discover(list(insurer) if insurer else None)
+        if step == "matrix":
+            typer.echo(json.dumps({"include": st.matrix()}))
+            return
+        if step in ("fetch", "all"):
+            out["fetch"] = st.fetch(list(file) if file else None)
+        if step in ("combine", "all"):
+            out["combine"] = st.combine()
+    typer.echo(json.dumps(out, indent=2, default=str))
 
 
 @app.command()

@@ -41,6 +41,8 @@ PARSER_VERSIONS: dict[str, str] = {
     "hospitals.mrf_csv_tall": "1.0.0",
     "hospitals.mrf_csv_wide": "1.0.0",
     "hospitals.mrf_json": "1.0.0",
+    "tic.toc": "1.0.0",
+    "tic.in_network": "1.0.0",
 }
 
 

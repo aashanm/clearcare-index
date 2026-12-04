@@ -200,3 +200,43 @@ network). Rows not attributed to one of the five insurers are kept but not score
 (greedy balance by URL count), so parallel jobs never open more than one connection to a
 hospital's server. Each shard stops starting downloads after 17,000 s (under the 6-hour
 limit) and records the rest as `not_fetched_time_budget`.
+
+## D-021 Which insurer files are audited (2026-12-03)
+
+An insurer publishes thousands of in-network files (UHC: 8,309 on 2026-12-01). v1 audits
+a small, documented set per insurer, listed with evidence in `config/insurers.yaml`:
+
+1. Use the insurer's own TOC, found from its public Transparency in Coverage page and
+   verified by fetching. Never a URL from memory or a third party.
+2. Prefer the large-group commercial network that the most plans in the insurer's
+   California TOC point to ("most-referenced" stands in for "representative"). Add the
+   most-referenced California HMO network when it is a separate file.
+3. Match networks by exact file name or TOC description (minus the date prefix), so a
+   renamed file shows up as `not_found_in_toc` instead of being silently swapped.
+
+Selected for 2026-12: UHC Select Plus 657 and UHC of California Full HMO (FL); Cigna
+Pathwell OAP and Southern California HMO; Anthem Blue Cross CA network 05C0 (10 parts).
+Plan counts and sizes are in the config. Blue Shield of California and Aetna are
+`pending` (F-022).
+**Caveat.** One network per product is not every plan. Scores are for "this network's
+file", never "all of insurer X".
+
+## D-022 Filtering insurer files without storing or fully parsing them (2026-12-03)
+
+Files run to ~500 GB uncompressed (UHC, ~32:1 gzip). A token-by-token JSON parser in
+Python is far too slow for a 6-hour runner, and storing the files is not allowed.
+`tic.innetwork` scans the decompressed byte stream for the *start of each array element*
+(`{"<first key>":`, read from the array's first element) and JSON-decodes only:
+the head of each `in_network` item (to read its billing code), the negotiated-rate objects
+of panel items, and the `provider_references` entries holding one of our hospital IDs.
+A file whose first key could also open a nested object is reported `unsupported_layout`
+rather than guessed at. Measured on synthetic data: ~200 MB/s overall and ~1 GB/s while
+skipping items. Real December files: Cigna SoCal HMO (755 MB uncompressed) in 3.4 s.
+
+**Hospital identity.** A provider group is a hospital's when it lists one of the
+hospital's NPIs (high/medium CCN→NPI links, M1) or its EIN (the EIN in the file name of
+the hospital's own MRF, M2). NPI matches win; an EIN match maps to every hospital whose
+MRF carries that EIN (system EINs), and is labelled `match_basis = ein` so M4 can weigh
+it. A rate that references a group applies to every provider in the group (TiC schema), so
+one insurer rate can attach to many hospitals.
+**Politeness.** One matrix job per host; files on a host run one after another.

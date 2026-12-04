@@ -145,11 +145,33 @@ class Panel(_Strict):
 # ------------------------------------------------------------------------ insurers.yaml
 
 
+class TicNetwork(_Strict):
+    """One in-network rate file (or a set of `_N_of_M` parts) chosen for the audit (D-021)."""
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    label: str
+    product: Literal["ppo", "epo", "pos", "hmo", "oap", "other"]
+    # Matched against the file name (UHC blob name, Anthem file name) or the TOC description
+    # (Cigna), with the "<YYYY-MM-01>_" prefix removed.
+    match: str
+    evidence: str
+
+
+class TicSource(_Strict):
+    """Where an insurer's table of contents is found. Every URL was read from the insurer's
+    own public page or its JavaScript and verified by fetching (see `evidence`)."""
+
+    kind: Literal["uhc_blob_listing", "cigna_toc_zip", "anthem_index", "pending"]
+    url: str | None = None  # listing / lookup URL, or a template with {month}
+    toc_member: str | None = None  # file inside the TOC zip (Cigna)
+    evidence: str
+
+
 class Insurer(_Strict):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     name: str
-    toc_index_urls: list[str] = []
-    plan_selection: str | None = None
+    source: TicSource
+    networks: list[TicNetwork] = []
 
 
 class OutOfScopeInsurer(_Strict):

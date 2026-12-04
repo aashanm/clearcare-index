@@ -120,6 +120,108 @@ jobs:
             data/${{ inputs.month }}/fetch_log*.jsonl
           retention-days: 30
 
-  # TODO(M3): insurer-side matrix job over TOC file chunks (one chunk per job, <6 h each).
+  # Insurer side (M3). Runs in parallel with the hospital matrix: it only needs `prepare`
+  # (hospital NPIs from M1, MRF-file EINs from discovery). Raw TiC files are streamed and
+  # filtered in memory; only derived Parquet is uploaded.
+  tic-discover:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - name: Discover insurer TOCs
+        run: uv run clearcare tic --month "$MONTH" --step discover
+      - id: matrix
+        name: Build matrix (one job per host)
+        run: echo "matrix=$(uv run clearcare tic --month "$MONTH" --step matrix)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tic-discovered-${{ inputs.month }}
+          path: data/${{ inputs.month }}/tic/
+          retention-days: 7
+
+  tic:
+    needs: [prepare, tic-discover]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350     # one host's files in sequence; the biggest (UHC, ~9 GB gzip) fits
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.tic-discover.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - uses: actions/download-artifact@v8
+        with:
+          name: tic-discovered-${{ inputs.month }}
+          path: data/${{ inputs.month }}/tic/
+      - name: Stream-filter in-network files (${{ matrix.host }})
+        env:
+          FILES: ${{ matrix.files }}
+        run: |
+          args=()
+          for i in $FILES; do args+=(--file "$i"); done
+          uv run clearcare tic --month "$MONTH" --step fetch "${args[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tic-shard-${{ inputs.month }}-${{ matrix.host }}
+          path: |
+            data/${{ inputs.month }}/tic/shards/
+            data/${{ inputs.month }}/fetch_log.jsonl
+          retention-days: 7
+          if-no-files-found: warn
+
+  tic-combine:
+    needs: [tic-discover, tic]
+    if: ${{ !cancelled() && needs.tic-discover.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@v8
+        with:
+          name: tic-discovered-${{ inputs.month }}
+          path: data/${{ inputs.month }}/tic/
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: tic-shard-${{ inputs.month }}-*
+          path: tic-in/
+      - name: Gather shard outputs
+        run: |
+          mkdir -p "data/$MONTH/tic/shards"
+          cp tic-in/*/tic/shards/*.parquet "data/$MONTH/tic/shards/" || true
+          cat tic-in/*/fetch_log.jsonl >> "data/$MONTH/fetch_log_tic.jsonl" || true
+      - name: Combine
+        run: uv run clearcare tic --month "$MONTH" --step combine
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tic-side-${{ inputs.month }}
+          path: |
+            data/${{ inputs.month }}/tic/*.parquet
+            data/${{ inputs.month }}/tic/discover_summary.json
+            data/${{ inputs.month }}/reports/tic_availability.md
+            data/${{ inputs.month }}/fetch_log_tic.jsonl
+          retention-days: 30
+
   # TODO(M4): transform job (dbt build) depending on both sides.
   # TODO(M5): publish job (Hugging Face + Pages).

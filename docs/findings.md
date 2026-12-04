@@ -259,3 +259,44 @@ Each entry: what, where, evidence, impact, status.
   the file; for these two hospitals it leads nowhere. We store only the contact email's
   domain (`txt_entries.contact_email_domain`), which is enough to detect this.
 * **Status:** open; report drafted 2026-12-03 (to the AHMC contacts on the correct domain).
+
+## F-022 Two insurers' files are reachable only through a bot-blocked JavaScript app
+
+* **Where:** Blue Shield of California
+  (`https://www.blueshieldca.com/en/home/help-and-resources/machine-readable-files` links to
+  `web.healthsparq.com/healthsparq/public/#/one/insurerCode=BSCA_I&brandCode=BSCA/...`)
+  and Aetna (`health1.aetna.com/app/public/#/one/insurerCode=AETNACVS_I...`), both on the
+  HealthSparq platform.
+* **Evidence (2026-12-03):** `web.healthsparq.com` answers our identified client with an
+  Imperva/Incapsula challenge and HTTP 403 (its robots.txt URL returns the same challenge
+  page). The Aetna page loads, but it is a JavaScript application whose file list comes
+  from an API call, not from links in the page.
+* **Impact:** no plain URL to the table of contents for automated, repeatable download.
+  Other insurers (UHC, Cigna, Anthem) expose the TOC as a fetchable file. ClearCare does
+  not bypass bot protection, so these two insurers are `pending` (D-021).
+* **Status:** open; asked the project owner for the TOC URLs.
+
+## F-023 UHC California TOC files: a future date and a placeholder plan ID
+
+* **Where:** `2026-12-01_UnitedHealthcare-Benefits-Plan-of-California_index.json` and
+  `2026-12-01_UnitedHealthcare-of-California_index.json` (UHC blob listing, 2026-12-03).
+* **Evidence:** both files, posted for 2026-12-01, state `"last_updated_on": "2027-01-01"`.
+  In the UnitedHealthcare of California file, reporting plans carry
+  `"plan_id_type": "EIN", "plan_id": "EIN"`: the literal word, not an EIN. One in-network
+  file name in it contains a Unicode replacement character
+  (`..._INSURER_OPH-�-Optum-Physical-Health_OPH-193_...`).
+* **Impact:** `last_updated_on` is how users judge freshness; a date in the future cannot be
+  right. Without a real plan ID a plan sponsor or researcher cannot find "their" plan's files.
+* **Status:** recorded.
+
+## F-024 Anthem describes its own network files only as "In-Network Negotiated Rates Files"
+
+* **Where:** `{month}-01_anthem_index.json.gz` (2026-12 index, first 16 MB read).
+* **Evidence:** entries for Anthem Blue Cross California's own files
+  (`2026-12_040_05C0_in-network-rates_N_of_10.json.gz` and others) have the description
+  "In-Network Negotiated Rates Files", while out-of-area Blue plans' files in the same
+  index are described as "<plan> : <network>" (e.g. "BS California : PPO Network").
+* **Impact:** the description field is the only place a TOC names the network. Users must
+  infer which file is which network from opaque codes (here, BCBS plan code 040, network
+  05C0) and from the names of the plans that point to it (D-021).
+* **Status:** recorded.

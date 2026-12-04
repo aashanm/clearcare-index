@@ -1,4 +1,4 @@
-# Plan: M0–M2
+# Plan: M0–M3
 
 Status as of 2026-12-01. Each milestone ends with a checkpoint: what was built, test
 results, sample output, open questions.
@@ -71,3 +71,23 @@ results, sample output, open questions.
 4. Hospital MRFs over 2 GB: blanket approval (D-011).
 5. Full M2 run: GitHub Actions (D-012).
 6. CAHs: included and flagged (D-003).
+
+## M3: Insurer Transparency in Coverage files (2026-12-03)
+
+Schema: CMSgov/price-transparency-guide; tags up to v2.2.1 (files seen: v1.0.0 synthetic,
+UHC 2.0.0, Cigna 2.2.1).
+
+1. TOC sources, found on each insurer's own page and verified by fetching
+   (`config/insurers.yaml`): UHC blob listing API (from the site's own JS), Cigna
+   `static/mrf/latest.json` → TOC zip, Anthem monthly index (template from the site's JS;
+   11.6 GB, read only until the selected parts are found). Blue Shield CA and Aetna:
+   HealthSparq, blocked to automated clients (F-022), pending the owner.
+2. Network selection (D-021): the most-referenced commercial network per insurer plus the
+   most-referenced CA HMO file.
+3. `tic.innetwork` streaming filter (D-022): element-start scanning, decodes only panel
+   items, relevant rates and hospital provider groups; v1 inline groups and remote
+   references; any section order; multi-member gzip.
+4. `clearcare tic --step discover|matrix|fetch|combine`; Actions: one matrix job per host.
+5. Outputs: `tic/tic_files.parquet`, `tic/hospital_ids.parquet`, `tic/fct_tic_rates.parquet`
+   (negotiated price × hospital, with `match_basis`), `tic/tic_availability.parquet`,
+   `reports/tic_availability.md`.

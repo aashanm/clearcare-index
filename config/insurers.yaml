@@ -1,44 +1,110 @@
-# Insurers in v1 scope. Table-of-contents (TOC) index URLs are discovered in M3 from each
-# insurer's public Transparency in Coverage page and verified by fetching; until then they
-# are empty on purpose. Do not fill these in from memory.
+# Insurers in v1 scope and the in-network files audited for each (D-021).
+#
+# Every URL below was read from the insurer's own public Transparency in Coverage page (or
+# the JavaScript that page loads) and verified by fetching on 2026-12-03. Nothing here is
+# from memory. File URLs themselves are not stored: they are discovered from the TOC each
+# month (`clearcare tic --step discover`), because they change and some are signed.
 #
 # hospital_payer_rules (used in M2) map the free-text payer_name / plan_name a hospital
 # writes in its MRF to one of these insurer ids. Rules live in config/payer_rules.yaml.
 
-version: 1
+version: 2
 
 insurers:
   - id: anthem_bc_ca
     name: "Anthem Blue Cross (California)"
-    toc_index_urls: []          # TODO(M3): discover + verify
-    plan_selection: null        # TODO(M3): document representative CA large-group commercial plan(s)
+    source:
+      kind: anthem_index
+      url: "https://antm-pt-prod-dataz-nogbd-nophi-us-east1.s3.amazonaws.com/anthem/{month}-01_anthem_index.json.gz"
+      evidence: >-
+        Template from tocLink() in https://www.anthem.com/machine-readable-file/search/script.js
+        (linked from https://www.anthem.com/machine-readable-file). The December 2026 index is
+        11.6 GB gzip; we stream it only until every part of the selected networks is found.
+    networks:
+      - id: anthem_ca_05c0
+        label: "Anthem Blue Cross CA, BCBS plan code 040, network 05C0"
+        product: ppo
+        match: "040_05C0_in-network-rates"
+        evidence: >-
+          Hosted on anthembcca.mrf.bcbs.com, split into 10 parts (~2.2 GB gzip). In the first
+          16 MB of the 2026-12 index it was referenced by 616 group plans (PPO-named plans such as
+          "ANTHEM PPO", "BLUE ACCESS"), vs 9 for the other 040 network (05X0). The index
+          describes it only as "In-Network Negotiated Rates Files" (F-024), so the PPO label is
+          inferred from plan names.
+
   - id: blue_shield_ca
     name: "Blue Shield of California"
-    toc_index_urls: []          # TODO(M3)
-    plan_selection: null
+    source:
+      kind: pending
+      evidence: >-
+        https://www.blueshieldca.com/en/home/help-and-resources/machine-readable-files links to
+        a HealthSparq app (web.healthsparq.com ... insurerCode=BSCA_I) that returns 403 to
+        automated clients (Imperva). TODO(M3): needs the TOC URL from the project owner or a
+        browser-based discovery the owner approves (F-022).
+    networks: []
+
   - id: uhc
     name: "UnitedHealthcare"
-    toc_index_urls: []          # TODO(M3)
-    plan_selection: null
+    source:
+      kind: uhc_blob_listing
+      url: "https://transparency-in-coverage.uhc.com/api/v1/uhc/blobs/"
+      evidence: >-
+        Endpoint constructed in https://transparency-in-coverage.uhc.com/static/js/main.*.js (the
+        site's own app). Returns a JSON list of every posted file (158,937 on 2026-12-03, 41 MB),
+        including per-employer index (TOC) files.
+    networks:
+      - id: uhc_ca_select_plus
+        label: "UnitedHealthcare Benefits Plan of California, Select Plus (657)"
+        product: ppo
+        match: "UnitedHealthcare-Benefits-Plan-of-California_Insurer_Select-Plus_657_in-network-rates.json.gz"
+        evidence: >-
+          In 2026-12-01_UnitedHealthcare-Benefits-Plan-of-California_index.json, the medical
+          network referenced by the most plans (6,856 of 9,096 group plans). 8.9 GB gzip.
+      - id: uhc_ca_hmo_full
+        label: "UnitedHealthcare of California, Full HMO network (FL)"
+        product: hmo
+        match: "UnitedHealthcare-of-California_INSURER_FULL-OR-HMO-NETWORK_FL_in-network-rates.json.gz"
+        evidence: >-
+          In 2026-12-01_UnitedHealthcare-of-California_index.json, the network referenced by the
+          most plans (5,160). 9 MB gzip.
+
   - id: aetna
     name: "Aetna"
-    toc_index_urls: []          # TODO(M3)
-    plan_selection: null
+    source:
+      kind: pending
+      evidence: >-
+        Aetna's files are served by the same HealthSparq app at health1.aetna.com
+        (insurerCode=AETNACVS_I). The page is a JavaScript app whose file list comes from an
+        undocumented API; we did not call it. TODO(M3): needs the TOC URL from the project owner
+        or an approved browser-based discovery (F-022).
+    networks: []
+
   - id: cigna
     name: "Cigna"
-    toc_index_urls: []          # TODO(M3)
-    plan_selection: null
+    source:
+      kind: cigna_toc_zip
+      url: "https://www.cigna.com/static/mrf/latest.json"
+      toc_member: "cigna-health-life-insurance-company_index.json"
+      evidence: >-
+        data-mrf-lookup-url on https://www.cigna.com/legal/compliance/machine-readable-files. It
+        returns a signed link to a zip of TOC files (5 MB on 2026-12-03).
+    networks:
+      - id: cigna_pathwell_oap
+        label: "Cigna Health and Life, Pathwell OAP (national)"
+        product: oap
+        match: "cigna-health-life-insurance-company_pathwell-oap_in-network-rates"
+        evidence: >-
+          Referenced by 20,487 of the plans in the 2026-12 Cigna Health and Life TOC, the most of
+          any network. 1.6 GB gzip.
+      - id: cigna_socal_hmo
+        label: "Cigna Health and Life, Southern California HMO"
+        product: hmo
+        match: "cigna-health-life-insurance-company_southern-ca-hmo_in-network-rates"
+        evidence: >-
+          The California network referenced by the most plans (302). 36 MB gzip. (A separate
+          "-cap" file of 90 KB holds capitation arrangements; not used.)
 
 out_of_scope:
   - id: kaiser
     name: "Kaiser Permanente"
     reason: "Integrated delivery system; excluded from v1 by project scope."
-
-# Plan-selection rules applied in M3 (draft; refined once TOC files are inspected):
-#  1. Commercial, fully- or self-insured large-group plans only (no Medicare Advantage,
-#     Medi-Cal managed care, or individual-market exchange plans).
-#  2. Plan sponsor or network marketed in California.
-#  3. Prefer the broadest PPO network; add one HMO network where the insurer has a
-#     distinct CA HMO network file.
-#  4. Prefer in-network files shared by the most plans in the TOC (a proxy for "representative").
-#  5. Record every choice, with the TOC entry it came from, in docs/decisions.md.

@@ -113,12 +113,12 @@ def test_cli_config_check():
 
 
 def test_cli_rejects_bad_month():
-    r = runner.invoke(app, ["tic", "--month", "2026-13"])
+    r = runner.invoke(app, ["tic", "--month", "2026-13", "--step", "matrix"])
     assert r.exit_code != 0
 
 
 def test_cli_unimplemented_stage_exits_2():
-    r = runner.invoke(app, ["tic", "--month", "2026-12"])
+    r = runner.invoke(app, ["transform", "--month", "2026-12"])
     assert r.exit_code == 2
 
 
