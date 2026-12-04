@@ -15,6 +15,7 @@ from typing import Any
 import polars as pl
 
 from clearcare.config import METRICS, REPO_ROOT, Config
+from clearcare.hospitals.payers import ProductClassifier, load_payer_rules
 from clearcare.provenance import PARSER_VERSIONS, write_parquet
 from clearcare.runctx import RunContext
 from clearcare.tic.stage import HOSPITAL_GROUP_SCHEMA
@@ -124,6 +125,23 @@ def networks_frame(cfg: Config, tic_avail: pl.DataFrame | None) -> pl.DataFrame:
     )
 
 
+def plan_products(rates: pl.DataFrame, classifier: ProductClassifier) -> pl.DataFrame:
+    """Product family for every distinct commercial (payer_name, plan_name) of our insurers,
+    with how many rows and hospitals use it (evidence for extending the rules)."""
+    names = (
+        rates.filter(
+            pl.col("insurer_id").is_not_null() & (pl.col("line_of_business") == "commercial")
+        )
+        .group_by("insurer_id", "payer_name", "plan_name")
+        .agg(pl.len().alias("n_rows"), pl.col("ccn").n_unique().alias("n_hospitals"))
+    )
+    fam = [classifier.family(a, b) for a, b in zip(names["payer_name"], names["plan_name"])]
+    return names.with_columns(
+        pl.Series("product_family", fam, dtype=pl.Utf8),
+        pl.lit(classifier.version).alias("payer_rules_version"),
+    )
+
+
 class TransformStage:
     def __init__(self, ctx: RunContext) -> None:
         self.ctx = ctx
@@ -155,9 +173,22 @@ class TransformStage:
             write_parquet(pl.DataFrame(schema=HOSPITAL_GROUP_SCHEMA), groups)
         tic_avail = pl.read_parquet(tic_avail_p) if tic_avail_p.exists() else None
         write_parquet(panel_frame(self.cfg), self.marts / "_panel.parquet", ["code_type", "code"])
+        rates = pl.read_parquet(
+            self.run_dir / "hospitals/fct_hospital_rates.parquet",
+            columns=["ccn", "insurer_id", "line_of_business", "payer_name", "plan_name"],
+        )
+        pp = plan_products(rates, ProductClassifier(load_payer_rules(self.cfg.config_dir)))
+        keys = ["insurer_id", "payer_name", "plan_name"]
+        write_parquet(pp, self.marts / "_plan_products.parquet", keys)
+        pp.sort(
+            ["insurer_id", "n_rows", "payer_name", "plan_name"],
+            descending=[False, True, False, False],
+            nulls_last=True,
+        ).write_csv(self.reports / "plan_products.csv")
         nets = networks_frame(self.cfg, tic_avail)
         write_parquet(nets, self.marts / "_networks.parquet", ["insurer_id", "network_id"])
-        return {"tic_side_present": tic_present, "networks": nets.height}
+        fams = dict(pp.group_by("product_family").agg(pl.col("n_rows").sum()).iter_rows())
+        return {"tic_side_present": tic_present, "networks": nets.height, "plan_rows": fams}
 
     # ------------------------------------------------------------------------- dbt
 

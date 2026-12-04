@@ -10,12 +10,10 @@
 -- near band), divergent (ratio outside the divergent band), else apart.
 with h as (select * from {{ ref('int_hospital_keys') }}),
 t as (select * from {{ ref('int_tic_keys') }}),
-p as (select * from {{ ref('int_pairs') }}),
 hv as (select * from {{ ref('int_hospital_values') }}),
 tv as (select * from {{ ref('int_tic_values') }}),
 hk as (
-    select p.ccn, p.insurer_id, p.network_id, h.code_type, h.code, h.rate_class
-    from p join h on h.ccn = p.ccn and h.insurer_id = p.insurer_id
+    select ccn, insurer_id, network_id, code_type, code, rate_class from h
 ),
 tk as (
     select ccn, insurer_id, network_id, code_type, code, rate_class from t
@@ -23,24 +21,27 @@ tk as (
 k as (select * from hk union select * from tk),
 best as (
     select tv.ccn, tv.network_id, tv.code_type, tv.code, tv.rate_class,
-        -- smallest relative difference; ties broken by value so the choice is deterministic
-        arg_min(hv.value, [coalesce(abs(hv.value - tv.value) / nullif(greatest(abs(hv.value), abs(tv.value)), 0), 0), hv.value, tv.value]) as h_value,
-        arg_min(tv.value, [coalesce(abs(hv.value - tv.value) / nullif(greatest(abs(hv.value), abs(tv.value)), 0), 0), hv.value, tv.value]) as t_value
+        -- smallest relative difference among compatible rows (D-024); on a tie, a
+        -- product-specific hospital row, then by value, so the choice is deterministic
+        arg_min(hv.product_specific, [coalesce(abs(hv.value - tv.value) / nullif(greatest(abs(hv.value), abs(tv.value)), 0), 0), (not hv.product_specific)::int, hv.value, tv.value]) as h_product_specific,
+        arg_min(hv.value, [coalesce(abs(hv.value - tv.value) / nullif(greatest(abs(hv.value), abs(tv.value)), 0), 0), (not hv.product_specific)::int, hv.value, tv.value]) as h_value,
+        arg_min(tv.value, [coalesce(abs(hv.value - tv.value) / nullif(greatest(abs(hv.value), abs(tv.value)), 0), 0), (not hv.product_specific)::int, hv.value, tv.value]) as t_value
     from tv
-    join hv on hv.ccn = tv.ccn and hv.insurer_id = tv.insurer_id and hv.code_type = tv.code_type
+    join hv on hv.ccn = tv.ccn and hv.network_id = tv.network_id and hv.code_type = tv.code_type
         and hv.code = tv.code and hv.rate_class = tv.rate_class
     group by all
 )
 select
     k.*,
-    b.h_value, b.t_value,
+    b.h_value, b.t_value, b.h_product_specific,
+    h.product_specific as h_any_product_specific,
     h.n_values as h_n_values, h.n_distinct as h_n_distinct, h.n_plans as h_n_plans,
     h.n_conflicting as h_n_conflicting,
     h.med_value as h_median, h.min_value as h_min, h.max_value as h_max,
     t.n_values as t_n_values, t.n_distinct as t_n_distinct,
     t.n_provider_groups as t_n_provider_groups, t.n_conflicting as t_n_conflicting,
     t.med_value as t_median, t.min_value as t_min, t.max_value as t_max,
-    t.any_npi_match,
+    t.any_npi_match, t.max_group_hospitals as t_max_group_hospitals,
     k.rate_class in ('fee_schedule', 'case_rate', 'per_diem') as dollar_class,
     b.h_value / nullif(b.t_value, 0) as ratio,
     h.med_value / nullif(t.med_value, 0) as ratio_of_medians,
@@ -54,7 +55,7 @@ select
         else 'apart'
     end as band
 from k
-left join h on h.ccn = k.ccn and h.insurer_id = k.insurer_id and h.code_type = k.code_type
+left join h on h.ccn = k.ccn and h.network_id = k.network_id and h.code_type = k.code_type
     and h.code = k.code and h.rate_class = k.rate_class
 left join t on t.ccn = k.ccn and t.network_id = k.network_id and t.code_type = k.code_type
     and t.code = k.code and t.rate_class = k.rate_class

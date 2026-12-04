@@ -332,3 +332,19 @@ Each entry: what, where, evidence, impact, status.
   rather than random error; at least one of the two public files is out of date. Consumers
   using either file would see a price that differs from the other by about a quarter.
 * **Status:** recorded; candidate for outreach once confirmed in the next monthly run.
+
+## F-027 UHC's California HMO file gives 238 hospitals one identical set of facility rates
+
+* **Where:** `2026-12-01_UnitedHealthcare-of-California_INSURER_FULL-OR-HMO-NETWORK_FL_in-network-rates.json.gz`.
+* **Evidence:** provider group 0 lists the NPIs or EINs of 238 of the 315 California
+  hospitals. Every institutional negotiated rate attached to it is one number for all of
+  them: e.g. CPT 43239 $830, CPT 29881 $1,870, CPT 49505 $744 and ER visit CPT 99283
+  $15. Hospitals' own MRFs list UHC HMO rates (plan names containing "HMO") a median
+  3.4 × higher for the same codes (for 99283, a median $3,358); 77 % of compared keys
+  are "divergent".
+* **Impact:** a $15 facility rate for an emergency visit, identical at 238 hospitals, is not
+  a plausible negotiated facility price. It is probably a placeholder or a delegated
+  (capitated) arrangement reported as fee-for-service (`negotiation_arrangement` is
+  `ffs`). The file does not give a consumer a usable HMO facility price. The mart now
+  carries `t_max_group_hospitals` so blanket rates are visible next to every comparison.
+* **Status:** recorded.

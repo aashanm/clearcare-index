@@ -95,7 +95,7 @@ UHC 2.0.0, Cigna 2.2.1).
 ## M4: Normalize, match, score (2026-12-03)
 
 `clearcare transform` writes `marts/_panel.parquet` and `marts/_networks.parquet` (selected
-networks, primary flag, files read), runs `dbt build` (15 models, 5 data tests) and rewrites each
+networks, primary flag, files read), runs `dbt build` (18 models, 5 data tests) and rewrites each
 mart in a stable order with `run_month`, `transform_version` and `scoring_version`.
 
 * `mart_key_comparison`: one row per hospital × network × code × rate class seen on either

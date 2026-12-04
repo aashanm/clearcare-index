@@ -32,6 +32,7 @@ class PayerRules(BaseModel):
     insurers: list[_Rule]
     other_known: list[_Rule] = []
     lines_of_business: list[_Rule]
+    products: list[_Rule] = []
 
 
 def load_payer_rules(config_dir: str | Path | None = None) -> PayerRules:
@@ -75,3 +76,16 @@ class PayerMapper:
         # because the text contains "Medicare".
         lob = _FFS_LOB.get(other or "") or self._first(self._lob, text) or "commercial"
         return PayerMatch(ins, other, lob)
+
+
+class ProductClassifier:
+    """Product family of a payer/plan name (D-024): "hmo", "ppo" or "unspecified"."""
+
+    def __init__(self, rules: PayerRules) -> None:
+        self._rules = [(r.id, [re.compile(p, re.I) for p in r.patterns]) for r in rules.products]
+        self.version = rules.version
+
+    def family(self, payer_name: str | None, plan_name: str | None) -> str:
+        text = f"{payer_name or ''} | {plan_name or ''}"
+        hits = {rid for rid, pats in self._rules if any(p.search(text) for p in pats)}
+        return hits.pop() if len(hits) == 1 else "unspecified"

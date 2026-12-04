@@ -298,3 +298,27 @@ networks are reported alongside.
 **Caveats.** The hospital and insurer may publish different plans' rates for the same key,
 so divergence is a finding to investigate, not proof of an error. EIN-only matches
 (`match_basis = ein`) attach a system-wide rate to every hospital sharing the EIN.
+
+## D-024 Pairing hospital plans with insurer network products (2026-12-04)
+
+Owner decision (2026-12-04): map hospital plan names to a product so HMO comparisons are
+fair. `config/payer_rules.yaml` `products` classifies each commercial
+"<payer_name> | <plan_name>" as `hmo` or `ppo` (PPO, EPO, POS, open access/OAP,
+Cigna "Pathwell"), from product words that appear literally in plan names. Text naming
+both ("Hmo/Ppo") or neither ("All Commercial Plans", "Select") is `unspecified`. Brand
+names whose product type was not verified stay unspecified.
+
+* A hospital row is compared only with networks of a compatible family: HMO rows with HMO
+  networks, PPO-family rows with PPO/EPO/POS/OAP networks, unspecified rows with all of
+  the insurer's networks.
+* Exclusion, not preference. Preferring product-specific rows was tried and was wrong:
+  hospitals list several PPO-family plans for one insurer (e.g. Anthem "Select PPO", a
+  narrower network), and a specific but different PPO plan then beat an exact match on
+  "All Other Plans" (Anthem agreement fell from 86 % to 58 %). Specificity only breaks
+  ties; `h_product_specific` says whether the matched hospital rate named the product.
+* `reports/plan_products.csv` lists every name with its family and row counts, so the
+  rules can be extended from evidence. In 2026-12: 12.7k HMO rows, 11.8k PPO-family rows,
+  35.2k unspecified.
+
+Effect on 2026-12: removing PPO rows from HMO comparisons did not change the UHC HMO
+result (77 % divergent), which led to F-027.

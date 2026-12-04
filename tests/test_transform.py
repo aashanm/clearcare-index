@@ -146,6 +146,8 @@ def synthetic_month(tmp_path: Path) -> Path:
         # one plan, two prices for the same code: a conflict
         _hosp_row("050001", "P1", "CPT", "74177", "fee_schedule", 500.0),
         _hosp_row("050001", "P1", "CPT", "74177", "fee_schedule", 700.0),
+        # a PPO-only rate: compared with the Pathwell OAP network, never with the HMO one
+        _hosp_row("050001", "Cigna PPO", "CPT", "77067", "fee_schedule", 300.0),
         # B lists another payer only
         {**_hosp_row("050002", "Q", "CPT", "70553", "fee_schedule", 800.0), "insurer_id": None},
     ]
@@ -154,6 +156,7 @@ def synthetic_month(tmp_path: Path) -> Path:
         _tic_row("050001", "MS-DRG", "470", 30000.5),  # exact (within $1)
         _tic_row("050001", "CPT", "70553", 950.0),  # ratio 1.05: near
         _tic_row("050001", "CPT", "72148", 400.0),  # hospital does not list 72148: ghost
+        _tic_row("050001", "CPT", "77067", 300.0),  # only the hospital's PPO row has 77067
     ]
     _write(root, "tic/fct_tic_rates.parquet", pl.DataFrame(tic, schema=TIC_RATES_SCHEMA))
     _write(
@@ -197,7 +200,9 @@ def test_transform_end_to_end(synthetic_month: Path) -> None:
         (pl.col("ccn") == "050001") & (pl.col("network_id") == "cigna_socal_hmo")
     )
     band = {r["code"]: r["band"] for r in k.iter_rows(named=True)}
-    assert band == {"470": "exact", "70553": "near", "72148": None, "74177": None}
+    assert band == {"470": "exact", "70553": "near", "72148": None, "74177": None, "77067": None}
+    mammo = k.filter(pl.col("code") == "77067").row(0, named=True)
+    assert mammo["h_value"] is None and mammo["t_value"] is None and mammo["t_median"] == 300.0
     drg = k.filter(pl.col("code") == "470").row(0, named=True)
     assert drg["rate_class"] == "case_rate" and drg["h_n_plans"] == 2  # "fee schedule" DRG too
     assert k.filter(pl.col("code") == "74177")["h_n_conflicting"][0] == 1
@@ -209,10 +214,10 @@ def test_transform_end_to_end(synthetic_month: Path) -> None:
     a = row[("050001", "cigna_socal_hmo")]
     assert a["relationship"] == "both" and a["scored"]
     assert a["availability"] == 1.0
-    assert a["overlap"] == pytest.approx(2 / 4)
+    assert a["overlap"] == pytest.approx(2 / 5)
     assert a["concordance"] == 1.0
-    assert a["conflicts"] == pytest.approx(1 - 1 / 4)
-    assert a["ghost_rates"] == pytest.approx(1 - 1 / 3)
+    assert a["conflicts"] == pytest.approx(1 - 1 / 5)
+    assert a["ghost_rates"] == pytest.approx(1 - 1 / 4)  # 77067 is listed (for PPO): no ghost
     w = CFG.scoring.weights
     comps = {m: a[m] for m in METRICS if a[m] is not None}
     expect = sum(w[m] * v for m, v in comps.items()) / sum(w[m] for m in comps)
@@ -225,6 +230,13 @@ def test_transform_end_to_end(synthetic_month: Path) -> None:
     ap = row[("050001", "cigna_pathwell_oap")]
     assert ap["relationship"] == "unknown" and ap["availability"] == 0.5
     assert ap["overlap"] is None and ap["concordance"] is None
+    oap = pl.read_parquet(marts / "mart_key_comparison.parquet").filter(
+        (pl.col("ccn") == "050001") & (pl.col("network_id") == "cigna_pathwell_oap")
+    )
+    assert "77067" in oap["code"].to_list()  # the PPO row does describe the OAP network
+    pp = pl.read_parquet(marts / "_plan_products.parquet")
+    fam = {r["plan_name"]: r["product_family"] for r in pp.iter_rows(named=True)}
+    assert fam["Cigna PPO"] == "ppo" and fam["P1"] == "unspecified"
     # C: hospital MRF unreachable
     c = row[("050003", "cigna_socal_hmo")]
     assert c["relationship"] == "unknown" and c["availability"] == 0.5

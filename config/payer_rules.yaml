@@ -5,7 +5,7 @@
 # line-of-business rule that matches wins (default: commercial). Anything matching no
 # insurer rule is logged in reports/payer_names_unmapped.csv with row counts, so this file
 # can be extended from evidence. Judgment calls are in docs/decisions.md (D-019).
-version: 3
+version: 4
 
 insurers:
   # Order matters: Blue Shield before the generic Blue Cross rule, so "Blue Shield of
@@ -58,3 +58,16 @@ lines_of_business:
     patterns: ['\bcovered\s*california\b', '\bexchange\b', '\bmarketplace\b', '\bindividual\b', '\bifp\b', '\bon[- ]exchange\b']
   - id: workers_comp
     patterns: ['\bworkers?\W*comp', '\bwc\b']
+
+# Product family of a commercial row, used in M4 so a hospital's HMO rate is compared with
+# the insurer's HMO network file and its PPO rate with the PPO/OAP file (D-024). Matched
+# against "<payer_name> | <plan_name>" like the rules above. A row whose text matches
+# both families ("Hmo/Ppo") or neither ("All Commercial Plans") is "unspecified" and is
+# compared with every network of its insurer, flagged as such. Only product words that
+# appear literally in plan names are used; brand names whose product type we have not
+# verified (e.g. "Select", "Navigate", "Vivity", "LocalPlus", "MCS") stay unspecified.
+products:
+  - id: hmo
+    patterns: ['hmos?\b']
+  - id: ppo   # PPO family: PPO, EPO, POS and open-access plans
+    patterns: ['(ppo|epo|oap)s?\b', '\bpos\b', '\bopen\s*access\b', '\bpathwell\b']
