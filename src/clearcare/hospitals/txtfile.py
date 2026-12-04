@@ -26,6 +26,12 @@ from urllib.parse import unquote, urlsplit
 
 KEYS = ("location-name", "source-page-url", "mrf-url", "contact-name", "contact-email")
 _KEY_RE = re.compile(r"^\s*([A-Za-z][A-Za-z _-]*?)\s*:\s*(.*?)\s*$")
+# A known key that starts mid-line ("... mrf-url: https://..."): a whole block written on one
+# line, as when a web form turns newlines into spaces (seen in the wild, F-014).
+_INLINE_KEY_RE = re.compile(
+    r"\s+(?=(?:location|source[ _-]?page[ _-]?url|mrf[ _-]?url|contact)[ _-]?(?:name|email)?\s*:)",
+    re.I,
+)
 
 
 @dataclass
@@ -59,6 +65,20 @@ def looks_like_html(text: str) -> bool:
     return head.startswith(("<!doctype", "<html")) or "<html" in head or "<body" in head
 
 
+def _split_inline_keys(line: str) -> list[str]:
+    """Split a line holding several ``key: value`` pairs into one line per known key."""
+    parts = _INLINE_KEY_RE.split(line)
+    out = [parts[0]]
+    for part in parts[1:]:
+        m = _KEY_RE.match(part)
+        key = m.group(1).strip().lower().replace("_", "-").replace(" ", "-") if m else ""
+        if key in KEYS:
+            out.append(part)
+        else:
+            out[-1] = f"{out[-1]} {part}"
+    return out
+
+
 def parse_txt(raw: bytes) -> TxtParse:
     dev: list[str] = []
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
@@ -78,7 +98,13 @@ def parse_txt(raw: bytes) -> TxtParse:
     entries: list[TxtEntry] = []
     cur: TxtEntry | None = None
     unknown: set[str] = set()
-    for line in text.splitlines():
+    lines: list[str] = []
+    for raw_line in text.splitlines():
+        parts = _split_inline_keys(raw_line)
+        if len(parts) > 1:
+            dev.append("multiple_keys_on_one_line")
+        lines += parts
+    for line in lines:
         if not line.strip():
             if cur is not None:
                 entries.append(cur)

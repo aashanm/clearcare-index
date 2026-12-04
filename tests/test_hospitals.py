@@ -240,6 +240,24 @@ def test_txt_clean_and_html() -> None:
     assert p.deviations == ["unparseable_line", "line_without_key"]
 
 
+def test_txt_whole_block_on_one_line() -> None:
+    p = parse_txt(
+        b"location-name: Synthetic Valley Hospital source-page-url: https://a.example/disclaimer? "
+        b"mrf-url: https://a.example/f/123456789_synthetic_standardcharges.csv "
+        b"contact-name: Pat Doe contact-email: pat@a.example"
+    )
+    assert len(p.entries) == 1
+    e = p.entries[0]
+    assert e.location_name == "Synthetic Valley Hospital"
+    assert e.source_page_url == "https://a.example/disclaimer?"
+    assert e.mrf_url == "https://a.example/f/123456789_synthetic_standardcharges.csv"
+    assert e.contact_name == "Pat Doe" and e.contact_email == "pat@a.example"
+    assert p.deviations == ["multiple_keys_on_one_line"]
+    # a value that merely contains a colon is not split
+    q = parse_txt(b"location-name: St. Mary: North Campus\nmrf-url: https://a.example/x.csv\n")
+    assert q.entries[0].location_name == "St. Mary: North Campus" and q.deviations == []
+
+
 def test_mrf_filename() -> None:
     f = parse_mrf_filename(
         "https://h.example/files/123456789-1000000001_synthetic-valley_standardcharges.csv?x=1"

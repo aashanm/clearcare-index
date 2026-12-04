@@ -25,3 +25,6 @@ dbt/*.duckdb
 .DS_Store
 .idea/
 .vscode/
+
+# Drafted notices to hospitals (contain staff contact details from cms-hpt.txt); not published
+/outreach/

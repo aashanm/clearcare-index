@@ -142,7 +142,7 @@ Each entry: what, where, evidence, impact, status.
 * **Impact:** a matcher that trusts file-name NPIs would assign Coast Plaza's prices to
   Gardena. We trust a file-name NPI only when the names do not contradict it (D-017).
   Gardena is `not_found_by_discovery`.
-* **Status:** handled in code; worth reporting to the hospital.
+* **Status:** handled in code; report drafted 2026-12-03.
 
 ## F-014 cms-hpt.txt files that do not follow the format
 
@@ -157,7 +157,10 @@ Each entry: what, where, evidence, impact, status.
   * southwesthealthcare.com: the first entry's source page URL is on a line with no
     `source-page-url:` key.
   * dhs.lacounty.gov: a free-text banner precedes the first entry.
-  * lompocvmc.com: an entry with no `mrf-url`.
+  * lompocvmc.com: the whole block (all five keys) on one line, separated by spaces, as
+    if a web form turned newlines into spaces. A line-based parser sees one
+    `location-name` whose value contains the other four keys, and no `mrf-url`.
+    Parser 1.2.0 splits known keys that start mid-line (`multiple_keys_on_one_line`).
 * **Impact:** strict parsers lose these hospitals. Ours is tolerant and records each
   deviation (`discovery_domains.deviations`), which the scorecard can show.
 * **Status:** handled; deviations published.
@@ -223,16 +226,36 @@ Each entry: what, where, evidence, impact, status.
 * **Impact:** CMS requires MRFs to be accessible to automated searches (45 CFR
   180.50(d)(3)); this file tells every compliant crawler not to fetch them. ClearCare obeys
   robots.txt, so these hospitals are `mrf_unreachable` (`robots_disallowed`).
-* **Status:** open; strong candidate to report to the hospital.
+* **Status:** open; report drafted 2026-12-03.
 
 ## F-020 cms-hpt.txt points to MRF URLs that return 404
 
-* **Where:** emanuelmedicalcenter.org and doctorsmanteca.com (Tenet), entries pointing to
-  `https://mrfs.hyvehealthcare.com/TenetHealth/752918774_EmanuelMedicalCenter_standardcharges.json`
-  and `…/752918966_DoctorsHospitalofManteca_standardcharges.json`.
-* **Evidence:** HTTP 404 on 2026-12-02 (sample run). Emanuel's file name also uses EIN
-  752918774, the same EIN as Doctors Medical Center of Modesto's file.
+* **Where:** three Tenet hospitals whose cms-hpt.txt entries point to
+  `mrfs.hyvehealthcare.com/TenetHealth/`:
+  * dmc-modesto.com → `752918774_DoctorsMedicalCenterofModesto_standardcharges.json`
+  * emanuelmedicalcenter.org → `752918774_EmanuelMedicalCenter_standardcharges.json`
+  * doctorsmanteca.com → `752918966_DoctorsHospitalofManteca_standardcharges.json`
+* **Evidence:** HTTP 404 on 2026-12-02 (sample run) and again on 2026-12-03 (HEAD). The
+  four other Tenet URLs on the same host (Desert Regional, Hi-Desert, JFK Memorial,
+  San Ramon) return 200; all four use lower-case hyphenated names
+  (`752918809_san-ramon-regional-medical-center%2C-llc_standardcharges.json`), while all
+  three broken ones use CamelCase names, which suggests the files were renamed on the host
+  and the cms-hpt.txt entries were not updated (inference, not verified). Emanuel's and
+  Modesto's file names share EIN 752918774. The three source pages
+  (`/patients/pricing-info-estimates/hospital-pricing-information`) return 403 to our
+  identified client, so we cannot check whether they link to a working file.
 * **Impact:** the machine-readable path to these hospitals' prices is broken even though
-  the cms-hpt.txt is in place. TODO(M2 full run): check the five other Tenet URLs on the
-  same host and whether the source pages link elsewhere.
-* **Status:** open.
+  the cms-hpt.txt is in place; they are `mrf_unreachable` (`http_404`).
+* **Status:** open; report to the hospitals drafted 2026-12-03.
+
+## F-021 cms-hpt.txt contact email on a misspelled, non-existent domain
+
+* **Where:** `https://ahmchealth.com/cms-hpt.txt`, entries "Seton Medical Center" and
+  "Seton Medical Center Coastside".
+* **Evidence:** `contact-email` is on `ahmcheatlh.com` (letters transposed); the other
+  AHMC entries use `ahmchealth.com`. On 2026-12-03 `ahmcheatlh.com` had no MX and no A
+  record, so mail to it cannot be delivered.
+* **Impact:** the contact field exists so that people (and CMS) can report problems with
+  the file; for these two hospitals it leads nowhere. We store only the contact email's
+  domain (`txt_entries.contact_email_domain`), which is enough to detect this.
+* **Status:** open; report drafted 2026-12-03 (to the AHMC contacts on the correct domain).
