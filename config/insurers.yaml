@@ -53,6 +53,16 @@ insurers:
         site's own app). Returns a JSON list of every posted file (158,937 on 2026-12-03, 41 MB),
         including per-employer index (TOC) files.
     networks:
+      # First listed = primary (D-023). Choice Plus C2 is primary since 2026-12-04 (D-025).
+      - id: uhc_choice_plus_c2
+        label: "UnitedHealthcare Insurance Company (UHIC), Choice Plus (C2)"
+        product: ppo
+        match: "UHIC_Insurer_Choice-Plus_C2_in-network-rates.json.gz"
+        evidence: >-
+          2026-12-01_UHIC_index.json (UHC blob listing) maps its "Choice-Plus" plan to this
+          file. 14.2 GiB gzip. A bounded read of its provider_references (2026-12-04) found
+          all eight sampled California hospitals that the Select Plus file omits (F-025), by
+          NPI and TIN, plus three controls.
       - id: uhc_ca_select_plus
         label: "UnitedHealthcare Benefits Plan of California, Select Plus (657)"
         product: ppo

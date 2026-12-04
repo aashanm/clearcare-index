@@ -318,7 +318,12 @@ Each entry: what, where, evidence, impact, status.
   (e.g. a national UnitedHealthcare Insurance Company network). UHC Select Plus overlap is
   therefore near zero for reasons of network choice, not of data quality. The scorecard
   says so rather than scoring those pairs as disagreement (`relationship = hospital_only`).
-* **Status:** open. Network selection for UHC to be revisited (see open question in plan).
+* **Follow-up (2026-12-04):** UHC's product-wide files `UHIC_Insurer_Choice-Plus_C2` and
+  `UHIC_Insurer_Options-PPO_P3` do list all eight sampled hospitals; UHIC's
+  `Choice-Plus_8` and `Options-PPO_665` do not. 32 of the 75 hospitals name a UHC PPO plan
+  in their own MRF (one names "Select Plus"). Which file a California employer's plan
+  uses is only visible in that employer's own TOC.
+* **Status:** addressed by D-025 (Choice Plus C2 added as UHC's primary network).
 
 ## F-026 One hospital system's UHC rates are uniformly ~24 % above UHC's own file
 

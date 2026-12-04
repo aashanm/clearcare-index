@@ -322,3 +322,25 @@ names whose product type was not verified stay unspecified.
 
 Effect on 2026-12: removing PPO rows from HMO comparisons did not change the UHC HMO
 result (77 % divergent), which led to F-027.
+
+## D-025 UHC: Choice Plus C2 added and made primary (2026-12-04)
+
+Owner approval (2026-12-04) to add a second UHC PPO file. F-025 showed the California
+entity's "Select Plus 657" file omits most hospitals that bill UHC PPO plans. Bounded
+reads of each candidate's `provider_references` were checked against eight of those
+hospitals' NPIs and TINs (plus three hospitals known to be present as controls):
+
+| file | gzip | hospitals found (of 8) |
+|---|---:|---:|
+| `UnitedHealthcare-Benefits-Plan-of-California_Insurer_Select-Plus_657` | 8.7 GiB | 0 |
+| `UnitedHealthcare-Insurance-Company_Insurer_Choice-Plus_8` (most referenced in UHIC's TOC) | 8.7 GiB | 0 |
+| `UnitedHealthcare-Insurance-Company_Insurer_Options-PPO_665` | 8.9 GiB | 0 |
+| `UHIC_Insurer_Options-PPO_P3` | 14.5 GiB | 8 |
+| `UHIC_Insurer_Choice-Plus_C2` | 14.2 GiB | 8 |
+
+`2026-12-01_UHIC_index.json` maps one "Choice-Plus" plan to C2 and one "Options-PPO" plan
+to P3: product-wide files. C2 is added and listed first, so it is UHC's primary network;
+Select Plus stays as a secondary. The "most-referenced network in the entity's TOC" rule
+of D-021 picked files whose provider lists are about half the size of C2's (32 vs 72 MB
+of `provider_references`), so for UHC coverage evidence overrides plan counts. Options
+PPO P3 is a candidate for a later addition (hospitals name "Options PPO" plans too).
