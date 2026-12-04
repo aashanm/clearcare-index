@@ -135,7 +135,8 @@ def plan_products(rates: pl.DataFrame, classifier: ProductClassifier) -> pl.Data
         .group_by("insurer_id", "payer_name", "plan_name")
         .agg(pl.len().alias("n_rows"), pl.col("ccn").n_unique().alias("n_hospitals"))
     )
-    fam = [classifier.family(a, b) for a, b in zip(names["payer_name"], names["plan_name"])]
+    pairs = zip(names["payer_name"], names["plan_name"], strict=True)
+    fam = [classifier.family(a, b) for a, b in pairs]
     return names.with_columns(
         pl.Series("product_family", fam, dtype=pl.Utf8),
         pl.lit(classifier.version).alias("payer_rules_version"),
