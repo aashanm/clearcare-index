@@ -255,4 +255,61 @@ jobs:
             data/${{ inputs.month }}/reports/
           retention-days: 30
 
-  # TODO(M5): publish job (Hugging Face + Pages).
+  # Publish (M5): dataset bundle + scorecard site. The Hugging Face upload runs only when
+  # config/scope.yaml publish.hf_repo is set and the HF_TOKEN secret exists. Sample runs
+  # build everything but never deploy the site.
+  publish:
+    needs: [combine, tic-combine, transform]
+    if: ${{ !cancelled() && needs.transform.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --group publish
+      - uses: actions/download-artifact@v8
+        with:
+          name: hospital-side-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: tic-side-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - uses: actions/download-artifact@v8
+        with:
+          name: marts-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - name: Build bundle and site
+        run: uv run clearcare publish --month "$MONTH" --step build
+      - name: Upload to Hugging Face
+        if: ${{ !inputs.sample }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: uv run clearcare publish --month "$MONTH" --step upload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: publish-${{ inputs.month }}
+          path: data/${{ inputs.month }}/publish/
+          retention-days: 30
+      - uses: actions/upload-pages-artifact@v5.0.0
+        if: ${{ !inputs.sample }}
+        with:
+          path: data/${{ inputs.month }}/publish/site/
+
+  pages:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' && !inputs.sample }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5.0.1

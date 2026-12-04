@@ -117,9 +117,9 @@ def test_cli_rejects_bad_month():
     assert r.exit_code != 0
 
 
-def test_cli_unimplemented_stage_exits_2():
-    r = runner.invoke(app, ["publish", "--month", "2026-12"])
-    assert r.exit_code == 2
+def test_cli_publish_rejects_bad_step():
+    r = runner.invoke(app, ["publish", "--month", "2026-12", "--step", "nope"])
+    assert r.exit_code != 0
 
 
 # -------------------------------------------------------------------------- provenance

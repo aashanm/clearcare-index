@@ -1,4 +1,4 @@
-# Plan: M0–M4
+# Plan: M0–M5
 
 Status as of 2026-12-01. Each milestone ends with a checkpoint: what was built, test
 results, sample output, open questions.
@@ -107,3 +107,14 @@ mart in a stable order with `run_month`, `transform_version` and `scoring_versio
 
 Definitions are in D-023. The monthly workflow runs `transform` after both sides combine.
 An end-to-end dbt test on a synthetic three-hospital month runs in CI.
+
+## M5: Publish (2026-12-04)
+
+`clearcare publish --step build|upload|all` builds `data/<month>/publish/dataset/` (six
+allow-listed Parquet tables, a manifest and a Hugging Face dataset card) and
+`data/<month>/publish/site/` (static scorecard page + mart downloads). The monthly
+workflow's `publish` job uploads to Hugging Face when configured and hands the site to the
+`pages` job (`actions/deploy-pages`). GitHub Pages is enabled with workflow builds:
+https://aashanm.github.io/clearcare-index/. What is and is not published: D-026.
+Waiting on the project owner: a Hugging Face account/org, then `publish.hf_repo` and the
+`HF_TOKEN` secret.

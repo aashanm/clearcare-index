@@ -344,3 +344,22 @@ Select Plus stays as a secondary. The "most-referenced network in the entity's T
 of D-021 picked files whose provider lists are about half the size of C2's (32 vs 72 MB
 of `provider_references`), so for UHC coverage evidence overrides plan counts. Options
 PPO P3 is a candidate for a later addition (hospitals name "Options PPO" plans too).
+
+## D-026 What is published (2026-12-04)
+
+`clearcare publish` writes allow-listed columns only (`src/clearcare/publish/stage.py`
+`TABLES`), never whole tables:
+
+* `hospital_scores`, `rate_comparison` (the marts), `hospital_rates`, `insurer_rates`
+  (filtered facts with full provenance), `hospital_files`, `insurer_files`
+  (availability).
+* Not published: hospital MRF `description` text, which is often a verbatim CPT
+  descriptor (D-009/D-010); `txt_entries` and any cms-hpt.txt contact field (staff
+  names); internal match diagnostics; signed URLs (file URLs are stored without their
+  query string since M3).
+* Hugging Face: one folder per month (`YYYY-MM/`), a dataset card whose configs glob
+  across months, CC BY 4.0. Uploads run only when `scope.yaml publish.hf_repo` is set and
+  the `HF_TOKEN` secret exists (owner to create the account; Claude cannot sign up on
+  someone's behalf).
+* GitHub Pages: one static page (no external assets, works without JavaScript) plus CSV
+  and Parquet downloads of the two marts. Sample runs never deploy.

@@ -81,6 +81,12 @@ class HospitalDiscovery(_Strict):
     max_mrf_bytes_note: str | None = None
 
 
+class PublishSettings(_Strict):
+    hf_repo: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    site_url: str
+    repo_url: str
+
+
 class Scope(_Strict):
     state: str = Field(min_length=2, max_length=2)
     hospital_universe: HospitalUniverse
@@ -89,6 +95,7 @@ class Scope(_Strict):
     http: HttpSettings
     data_dir: str
     hospitals: HospitalDiscovery
+    publish: PublishSettings
 
 
 # --------------------------------------------------------------------- panel_codes.yaml

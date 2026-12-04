@@ -64,3 +64,10 @@ hospitals:
   # recorded as not_fetched_time_budget (6-hour job limit, CLAUDE.md rule 1).
   shard_time_budget_s: 17000
   max_mrf_bytes_note: "hospital MRFs stream with allow_large=True (D-011)"
+
+publish:
+  # Hugging Face dataset repo ("<user-or-org>/<name>"). TODO(M5): set once the project owner
+  # creates the account and adds the HF_TOKEN repo secret; until then uploads are skipped.
+  hf_repo: null
+  site_url: "https://aashanm.github.io/clearcare-index/"
+  repo_url: "https://github.com/aashanm/clearcare-index"

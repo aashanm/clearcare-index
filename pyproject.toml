@@ -27,6 +27,10 @@ dev = [
     "ruff>=0.6",
     "types-pyyaml>=6.0",
 ]
+# Hugging Face upload (M5 publish job only).
+publish = [
+    "huggingface-hub>=0.26",
+]
 # dbt is only needed from M4 onward; kept out of the default group so CI stays fast.
 dbt = [
     "dbt-core>=1.8",

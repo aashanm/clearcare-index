@@ -7,7 +7,7 @@ Stages run in order; each reads the previous stage's Parquet outputs from data/<
     hospitals   cms-hpt.txt discovery, MRF parsing, fct_hospital_rates + reports         (M2)
     tic         insurer TOC discovery and streaming in-network filter                    (M3)
     transform   dbt build: normalize, match, metrics                                    (M4)
-    publish     Hugging Face snapshot + site data                                       (M5)
+    publish     dataset bundle + scorecard site; Hugging Face upload                    (M5)
 """
 
 from __future__ import annotations
@@ -42,11 +42,6 @@ ConfigOpt = Annotated[
     str | None,
     typer.Option("--config-dir", help="Directory with scope/panel/insurers/scoring YAML."),
 ]
-
-
-def _not_yet(stage: str, milestone: str) -> None:
-    typer.echo(f"`{stage}` is implemented in milestone {milestone}; nothing to do yet.", err=True)
-    raise typer.Exit(code=2)
 
 
 @app.callback()
@@ -226,10 +221,26 @@ def transform(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
 
 
 @app.command()
-def publish(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
-    """Publish the monthly snapshot and site data."""
-    load_config(config_dir)
-    _not_yet("publish", "M5")
+def publish(
+    month: MonthOpt,
+    config_dir: ConfigOpt = None,
+    step: Annotated[str, typer.Option(help="build | upload | all")] = "build",
+) -> None:
+    """Build the dataset bundle and scorecard site; upload to Hugging Face if configured."""
+    from clearcare.publish.stage import PublishStage
+    from clearcare.runctx import RunContext
+
+    if step not in ("build", "upload", "all"):
+        raise typer.BadParameter("step must be build, upload or all")
+    cfg = load_config(config_dir)
+    out: dict = {}
+    with RunContext(cfg, month) as ctx:
+        st = PublishStage(ctx)
+        if step in ("build", "all"):
+            out["build"] = st.build()
+        if step in ("upload", "all"):
+            out["upload"] = st.upload_hf()
+    typer.echo(json.dumps(out, indent=2, default=str))
 
 
 if __name__ == "__main__":  # pragma: no cover
