@@ -118,7 +118,7 @@ def test_cli_rejects_bad_month():
 
 
 def test_cli_unimplemented_stage_exits_2():
-    r = runner.invoke(app, ["transform", "--month", "2026-12"])
+    r = runner.invoke(app, ["publish", "--month", "2026-12"])
     assert r.exit_code == 2
 
 

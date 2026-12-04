@@ -215,9 +215,14 @@ def tic(
 
 @app.command()
 def transform(month: MonthOpt, config_dir: ConfigOpt = None) -> None:
-    """Run dbt (normalize, match, metrics)."""
-    load_config(config_dir)
-    _not_yet("transform", "M4")
+    """Run dbt (normalize, match, metrics) and write the scorecard."""
+    from clearcare.runctx import RunContext
+    from clearcare.transform import TransformStage
+
+    cfg = load_config(config_dir)
+    with RunContext(cfg, month) as ctx:
+        out = TransformStage(ctx).run()
+    typer.echo(json.dumps(out, indent=2, default=str))
 
 
 @app.command()

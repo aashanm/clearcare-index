@@ -3,5 +3,7 @@ clearcare:
   outputs:
     local:
       type: duckdb
-      path: "clearcare.duckdb"
+      # Scratch database for views; every published table is an external Parquet mart.
+      path: "{{ env_var('CLEARCARE_DUCKDB', 'target/clearcare.duckdb') }}"
       threads: 4
+      external_root: "{{ env_var('CLEARCARE_DATA_DIR', '../data') }}/{{ env_var('CLEARCARE_MONTH', 'unset') }}/marts"

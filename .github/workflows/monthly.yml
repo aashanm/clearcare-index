@@ -1,7 +1,7 @@
 name: monthly
 
 # Scheduled end-to-end run. Implemented incrementally: M1-M2 stages are wired here for
-# manual runs; the cron trigger and the insurer matrix are enabled in M3/M6.
+# manual runs; the insurer matrix (M3) and transform (M4) are wired; cron is enabled in M6.
 #
 # Hospital side:
 #   prepare  reference data + dim_hospital + cms-hpt.txt discovery (one job)
@@ -223,5 +223,36 @@ jobs:
             data/${{ inputs.month }}/fetch_log_tic.jsonl
           retention-days: 30
 
-  # TODO(M4): transform job (dbt build) depending on both sides.
+  # Normalize, match and score (M4): dbt-duckdb over the two sides' Parquet. Runs when the
+  # hospital side succeeded; a missing insurer side is scored as unavailable, not skipped.
+  transform:
+    needs: [combine, tic-combine]
+    if: ${{ !cancelled() && needs.combine.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --group dbt
+      - uses: actions/download-artifact@v8
+        with:
+          name: hospital-side-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: tic-side-${{ inputs.month }}
+          path: data/${{ inputs.month }}/
+      - name: dbt build
+        run: uv run clearcare transform --month "$MONTH"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: marts-${{ inputs.month }}
+          path: |
+            data/${{ inputs.month }}/marts/
+            data/${{ inputs.month }}/reports/
+          retention-days: 30
+
   # TODO(M5): publish job (Hugging Face + Pages).

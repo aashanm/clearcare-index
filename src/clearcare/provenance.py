@@ -43,6 +43,7 @@ PARSER_VERSIONS: dict[str, str] = {
     "hospitals.mrf_json": "1.0.0",
     "tic.toc": "1.0.0",
     "tic.in_network": "1.0.0",
+    "transform.dbt": "1.0.0",
 }
 
 

@@ -1,4 +1,4 @@
-# Plan: M0–M3
+# Plan: M0–M4
 
 Status as of 2026-12-01. Each milestone ends with a checkpoint: what was built, test
 results, sample output, open questions.
@@ -91,3 +91,19 @@ UHC 2.0.0, Cigna 2.2.1).
 5. Outputs: `tic/tic_files.parquet`, `tic/hospital_ids.parquet`, `tic/fct_tic_rates.parquet`
    (negotiated price × hospital, with `match_basis`), `tic/tic_availability.parquet`,
    `reports/tic_availability.md`.
+
+## M4: Normalize, match, score (2026-12-03)
+
+`clearcare transform` writes `marts/_panel.parquet` and `marts/_networks.parquet` (selected
+networks, primary flag, files read), runs `dbt build` (13 models, 5 data tests) and rewrites each
+mart in a stable order with `run_month`, `transform_version` and `scoring_version`.
+
+* `mart_key_comparison`: one row per hospital × network × code × rate class seen on either
+  side, with each side's median/min/max, distinct counts, conflicts, ratio and band.
+* `mart_pair_scores`: one row per hospital × selected network, with `relationship`, every
+  component, the reweighted composite and `n_components`.
+* `reports/scorecard.md`: per-insurer summary of primary networks and the pairs with rates
+  on both sides.
+
+Definitions are in D-023. The monthly workflow runs `transform` after both sides combine.
+An end-to-end dbt test on a synthetic three-hospital month runs in CI.

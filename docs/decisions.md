@@ -240,3 +240,55 @@ MRF carries that EIN (system EINs), and is labelled `match_basis = ein` so M4 ca
 it. A rate that references a group applies to every provider in the group (TiC schema), so
 one insurer rate can attach to many hospitals.
 **Politeness.** One matrix job per host; files on a host run one after another.
+
+## D-023 Matching and scoring definitions (2026-12-03)
+
+Implemented in `dbt/` (staging → intermediate → marts), thresholds and weights from
+`config/scoring.yaml` passed in as dbt vars. Every component is published next to the
+composite.
+
+**Match key:** hospital × network × code type × code × rate class.
+* **Rate class.** A DRG dollar amount is a per-case payment however it is labelled, so on
+  the hospital side DRG `fee_schedule`/`case_rate` → `case_rate`, CPT ones → `fee_schedule`.
+  On the TiC side `per diem` → `per_diem`, `percentage` → `percent_of_charges`, and
+  `negotiated`/`derived`/`fee schedule` → `case_rate` (DRG) or `fee_schedule` (CPT). Only
+  dollar classes (`fee_schedule`, `case_rate`, `per_diem`) enter concordance.
+* **Facility rates only.** Hospital standard charges are facility charges, so TiC rates
+  with `billing_class = professional` are dropped.
+* **Hospital side is per insurer, not per network.** Hospital MRFs name plans in free text
+  that rarely identify a TiC network; every commercial row mapped to the insurer (D-019) is
+  compared with each of that insurer's selected networks. The compared value on each side is
+  the median over its rows (hospital: one per plan; insurer: one per provider group); min,
+  max and a report-only `ranges_overlap` flag are published too.
+
+**Components (pair = hospital × network):**
+* availability = mean of (hospital MRF ok, every part of the network file read).
+* completeness = (panel codes with a dollar rate on the hospital side + on the insurer
+  side) / (2 × panel size).
+* overlap = keys on both sides / keys on either side.
+* concordance = keys in the exact or near band / keys compared (both sides, dollar class).
+* plausibility = per-case/per-service dollar medians within 50–800 % of the Medicare
+  benchmark / medians with a benchmark (both sides pooled).
+* conflicts = 1 − keys with a within-plan (hospital) or within-provider-group (insurer)
+  disagreement / keys on either side. Several rates under one insurer are normal (plans,
+  TINs, modifiers); two rates for the *same* plan or group, code, class, setting and
+  modifiers are not.
+* ghost_rates = 1 − insurer dollar keys for codes the hospital's MRF does not list at all
+  (any payer) / insurer dollar keys.
+* overlap, concordance and ghost_rates need both files read. A missing file is scored once,
+  under availability (and as zero coverage under completeness), not again as zero overlap.
+
+**Relationship and composite.** `relationship` records the public evidence of a contract:
+`both`, `hospital_only` (the hospital lists commercial rates for the insurer),
+`insurer_only` (the network file lists the hospital in a provider group), `none` (both
+files read, neither shows it), `unknown` (a file could not be read). Pairs with `none` are
+published but not scored. The composite is the weighted mean of the components that could
+be computed, reweighted over non-null ones; `n_components` says how many.
+
+**Primary network.** The first network listed for an insurer in `config/insurers.yaml` is
+its primary one (the most-referenced PPO/OAP file); headline tables use it, and HMO
+networks are reported alongside.
+
+**Caveats.** The hospital and insurer may publish different plans' rates for the same key,
+so divergence is a finding to investigate, not proof of an error. EIN-only matches
+(`match_basis = ein`) attach a system-wide rate to every hospital sharing the EIN.

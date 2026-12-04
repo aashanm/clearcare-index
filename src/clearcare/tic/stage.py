@@ -63,6 +63,18 @@ GROUP_SCHEMA: dict[str, Any] = {
     "tin_matched": pl.Boolean,
     "remote": pl.Boolean,
 }
+HOSPITAL_GROUP_SCHEMA = {
+    "insurer_id": pl.Utf8,
+    "network_id": pl.Utf8,
+    "part": pl.Int64,
+    "file_url": pl.Utf8,
+    "provider_group_id": pl.Int64,
+    "ccn": pl.Utf8,
+    "match_basis": pl.Utf8,
+    "tin_value": pl.Utf8,
+    "business_name": pl.Utf8,
+    "network_name": pl.Utf8,
+}
 REMOTE_REF_CAP = 2000  # v1.x remote provider references fetched per file, at most
 
 
@@ -252,6 +264,12 @@ class TicStage:
             self.out / "fct_tic_rates.parquet",
             ["insurer_id", "network_id", "ccn", "panel_code_type", "panel_code", "negotiated_rate"],
         )
+        hg = self._hospital_groups(files, groups, ids)
+        write_parquet(
+            hg,
+            self.out / "tic_hospital_groups.parquet",
+            ["insurer_id", "network_id", "ccn", "provider_group_id", "file_url"],
+        )
         avail = self._availability(files)
         write_parquet(
             avail, self.out / "tic_availability.parquet", ["insurer_id", "network_id", "part"]
@@ -287,6 +305,22 @@ class TicStage:
             .explode("provider_group_ids")
             .rename({"provider_group_ids": "provider_group_id"})
         )
+        gmap = self._group_map(groups, ids)
+        fct = (
+            r.join(gmap, on=["file_url", "provider_group_id"], how="inner")
+            .unique(["file_url", "price_row", "ccn"], keep="first")
+            .join(meta, on="file_url", how="left")
+            .with_columns(
+                source_url=pl.col("file_url"),
+                parser_name=pl.lit(PARSER),
+            )
+            .drop("price_row")
+        )
+        return fct
+
+    @staticmethod
+    def _group_map(groups: pl.DataFrame, ids: pl.DataFrame) -> pl.DataFrame:
+        """(file_url, provider_group_id) -> ccn, NPI matches preferred over EIN matches."""
         g = groups.with_columns(
             pl.col("matched_npis").str.split("|").alias("npi_list"),
         )
@@ -321,22 +355,26 @@ class TicStage:
             "business_name",
             "network_name",
         ]
-        gmap = (
+        return (
             pl.concat([g_npi.select(keep), g_tin.select(keep)])
             .sort("match_basis", descending=True)  # "npi" before "ein"
             .unique(["file_url", "provider_group_id", "ccn"], keep="first")
         )
-        fct = (
-            r.join(gmap, on=["file_url", "provider_group_id"], how="inner")
-            .unique(["file_url", "price_row", "ccn"], keep="first")
-            .join(meta, on="file_url", how="left")
-            .with_columns(
-                source_url=pl.col("file_url"),
-                parser_name=pl.lit(PARSER),
-            )
-            .drop("price_row")
+
+    def _hospital_groups(
+        self, files: pl.DataFrame, groups: pl.DataFrame, ids: pl.DataFrame
+    ) -> pl.DataFrame:
+        """Every hospital a network file lists in a provider group, with or without panel
+        rates: evidence that the hospital is in the network (D-023 `relationship`)."""
+        if not groups.height:
+            return pl.DataFrame(schema=HOSPITAL_GROUP_SCHEMA)
+        meta = files.select("file_url", "insurer_id", "network_id", "part")
+        return (
+            self._group_map(groups, ids)
+            .join(meta, on="file_url", how="inner")
+            .select(list(HOSPITAL_GROUP_SCHEMA))
+            .cast(HOSPITAL_GROUP_SCHEMA)  # type: ignore[arg-type]
         )
-        return fct
 
     def _listing(self) -> pl.DataFrame:
         """Discovered files (tic_files.parquet) keyed by the published (unsigned) URL."""

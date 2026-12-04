@@ -23,7 +23,7 @@ jobs:
         with:
           enable-cache: true
       - name: Install
-        run: uv sync --frozen
+        run: uv sync --frozen --group dbt   # dbt runs in the transform end-to-end test
       - name: Lint
         run: |
           uv run ruff check .

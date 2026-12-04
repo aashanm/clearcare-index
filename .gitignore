@@ -28,3 +28,6 @@ dbt/*.duckdb
 
 # Drafted notices to hospitals (contain staff contact details from cms-hpt.txt); not published
 /outreach/
+dbt/.user.yml
+dbt/target/
+dbt/logs/
